@@ -132,8 +132,8 @@ export class MemStorage implements IStorage {
         const props = feature.properties;
         const carCode = props?.cod_imovel || props?.COD_IMOVEL || props?.codigo || `PI-${randomUUID().slice(0, 8)}`;
         const municipality = props?.nom_munici || props?.NOM_MUNICI || props?.municipio || "Desconhecido";
-        const area = parseFloat(props?.area_ha || props?.AREA_HA || props?.area || 0);
-        const status = props?.situacao || props?.SITUACAO || "active";
+        const area = parseFloat(props?.num_area || props?.area_ha || props?.AREA_HA || props?.area || 0);
+        const status = props?.ind_status || props?.situacao || props?.SITUACAO || "active";
         
         // Log primeiros 3 municípios para debug
         if (index < 3) {
@@ -237,7 +237,7 @@ export class MemStorage implements IStorage {
 
       features.forEach((feature: any) => {
         const props = feature.properties;
-        const area = parseFloat(props?.area_ha || props?.AREA_HA || props?.area || 0);
+        const area = parseFloat(props?.num_area || props?.area_ha || props?.AREA_HA || props?.area || 0);
         const carCode = props?.cod_imovel || props?.COD_IMOVEL || props?.codigo;
 
         // Try to find matching property by CAR code
@@ -540,8 +540,8 @@ export class MemStorage implements IStorage {
       // Found it! Parse and return
       const props = feature.properties;
       const municipality = props?.nom_munici || props?.NOM_MUNICI || props?.municipio || "Desconhecido";
-      const area = parseFloat(props?.area_ha || props?.AREA_HA || props?.area || 0);
-      const status = props?.situacao || props?.SITUACAO || "active";
+      const area = parseFloat(props?.num_area || props?.area_ha || props?.AREA_HA || props?.area || 0);
+      const status = props?.ind_status || props?.situacao || props?.SITUACAO || "active";
 
       let geometry: Feature<Polygon>;
       if (feature.geometry.type === "Polygon") {
