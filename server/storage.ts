@@ -5,10 +5,11 @@ import type {
   Municipality,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
-import type { Feature, Polygon } from "geojson";
+import type { Feature, Polygon, Point } from "geojson";
 import shp from "shpjs";
 import { readFile } from "fs/promises";
 import { join } from "path";
+import * as turf from "@turf/turf";
 
 export interface IStorage {
   // CAR Properties
@@ -64,6 +65,9 @@ export class MemStorage implements IStorage {
     console.log(`Carregados: ${this.properties.size} imóveis, ${this.legalReserves.size} RLs, ${this.municipalities.size} municípios`);
   }
 
+  // Store municipality geometries for spatial analysis
+  private municipalityGeometries: Map<string, { name: string; geometry: any }> = new Map();
+
   private async loadMunicipalities() {
     try {
       const buffer = await readFile(join(process.cwd(), "attached_assets/PI_Municipios_20241_1763274432245.zip"));
@@ -74,24 +78,27 @@ export class MemStorage implements IStorage {
         throw new Error("Nenhum município encontrado no shapefile");
       }
 
-      // Group properties by municipality for counting
-      const municipalityNames = new Set<string>();
-      
       geojson.features.forEach((feature: any) => {
         const name = feature.properties?.NM_MUN || feature.properties?.NOME || feature.properties?.nome;
         if (name) {
-          municipalityNames.add(name);
+          const munId = randomUUID();
           const municipality: Municipality = {
-            id: randomUUID(),
+            id: munId,
             name: name,
             state: "PI",
-            propertyCount: 0, // Will be updated when properties are loaded
+            propertyCount: 0, // Will be updated via spatial analysis
           };
-          this.municipalities.set(municipality.id, municipality);
+          this.municipalities.set(munId, municipality);
+          
+          // Store geometry for spatial analysis
+          this.municipalityGeometries.set(munId, {
+            name: name,
+            geometry: feature.geometry,
+          });
         }
       });
 
-      console.log(`✓ ${this.municipalities.size} municípios carregados`);
+      console.log(`✓ ${this.municipalities.size} municípios carregados (com geometrias para análise espacial)`);
     } catch (error) {
       console.error("Erro ao carregar municípios:", error);
       throw error;
@@ -160,18 +167,51 @@ export class MemStorage implements IStorage {
         };
 
         this.properties.set(property.id, property);
-        municipalityCounts.set(municipality, (municipalityCounts.get(municipality) || 0) + 1);
+      });
+
+      // Update municipality property counts via spatial analysis (sobreposição de camadas)
+      console.log("Calculando quantidade de imóveis por município via análise espacial...");
+      const spatialCounts = new Map<string, number>();
+      
+      let analyzed = 0;
+      const municipalityEntries = Array.from(this.municipalityGeometries.entries());
+      
+      this.properties.forEach((property) => {
+        try {
+          // Get centroid of property polygon
+          const centroid = turf.centroid(property.geometry);
+          
+          // Find which municipality contains this point
+          for (const [munId, munData] of municipalityEntries) {
+            const isInside = turf.booleanPointInPolygon(centroid, munData.geometry);
+            if (isInside) {
+              const currentCount = spatialCounts.get(munId) || 0;
+              spatialCounts.set(munId, currentCount + 1);
+              
+              // Update property municipality name to match (com acentuação)
+              property.municipality = munData.name;
+              break;
+            }
+          }
+          analyzed++;
+          if (analyzed % 1000 === 0) {
+            console.log(`  Analisados ${analyzed}/${this.properties.size} imóveis...`);
+          }
+        } catch (error) {
+          // Skip properties with invalid geometries
+        }
       });
 
       // Update municipality property counts
-      this.municipalities.forEach((mun) => {
-        const count = municipalityCounts.get(mun.name) || 0;
-        if (count > 0) {
+      spatialCounts.forEach((count, munId) => {
+        const mun = this.municipalities.get(munId);
+        if (mun) {
           mun.propertyCount = count;
         }
       });
       
-      console.log(`Municípios com imóveis: ${Array.from(this.municipalities.values()).filter(m => m.propertyCount > 0).length}`);
+      const municipiosComImoveis = Array.from(this.municipalities.values()).filter(m => m.propertyCount > 0);
+      console.log(`✓ Análise espacial completa: ${municipiosComImoveis.length} municípios com imóveis`);
 
       console.log(`✓ ${this.properties.size} imóveis carregados`);
     } catch (error) {
