@@ -11,6 +11,7 @@ import { Search, MapPin, Map, Upload, Layers } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import type { QueryType, CARQueryResult, PolygonAnalysisResult, Municipality } from "@shared/schema";
+import logoUrl from "@assets/ecocar-logo.png";
 
 interface QuerySidebarProps {
   queryType: QueryType;
@@ -135,8 +136,13 @@ export function QuerySidebar({
     <div className="w-80 h-full border-r border-border bg-sidebar overflow-y-auto flex flex-col">
       {/* Header */}
       <div className="p-6 border-b border-sidebar-border">
-        <h1 className="text-xl font-medium text-sidebar-foreground">EcoCAR WebGIS</h1>
-        <p className="text-sm text-muted-foreground mt-1">Sistema de Consulta ao CAR</p>
+        <div className="flex items-center gap-3 mb-2">
+          <img src={logoUrl} alt="EcoCAR Logo" className="w-12 h-12" />
+          <div>
+            <h1 className="text-xl font-medium text-sidebar-foreground">EcoCAR WebGIS</h1>
+            <p className="text-sm text-muted-foreground">Sistema de Consulta ao CAR</p>
+          </div>
+        </div>
       </div>
 
       {/* Query Type Selection */}
