@@ -54,10 +54,10 @@ export function ResultsPanel({ queryResult, analysisResult, onClose }: ResultsPa
         {/* Metric Cards */}
         {queryResult && (
           <MetricCards
-            totalProperties={queryResult.properties.length}
-            totalArea={queryResult.totalArea}
-            totalRLArea={queryResult.totalRLArea}
-            totalAPPArea={queryResult.totalAPPArea}
+            totalProperties={Array.isArray(queryResult.properties) ? queryResult.properties.length : 0}
+            totalArea={queryResult.totalArea || 0}
+            totalRLArea={queryResult.totalRLArea || 0}
+            totalAPPArea={queryResult.totalAPPArea || 0}
           />
         )}
 

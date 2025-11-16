@@ -93,7 +93,7 @@ export function MapView({
         />
 
         {/* CAR Properties */}
-        {queryResult && selectedLayers.properties && queryResult.properties.map((property) => (
+        {queryResult && selectedLayers.properties && Array.isArray(queryResult.properties) && queryResult.properties.map((property) => (
           <GeoJSON
             key={property.id}
             data={property.geometry}
@@ -111,7 +111,7 @@ export function MapView({
         ))}
 
         {/* Legal Reserves */}
-        {queryResult && selectedLayers.legalReserves && queryResult.legalReserves.map((rl) => (
+        {queryResult && selectedLayers.legalReserves && Array.isArray(queryResult.legalReserves) && queryResult.legalReserves.map((rl) => (
           <GeoJSON
             key={rl.id}
             data={rl.geometry}
@@ -127,7 +127,7 @@ export function MapView({
         ))}
 
         {/* APP Areas */}
-        {queryResult && selectedLayers.apps && queryResult.apps.map((app) => (
+        {queryResult && selectedLayers.apps && Array.isArray(queryResult.apps) && queryResult.apps.map((app) => (
           <GeoJSON
             key={app.id}
             data={app.geometry}

@@ -1,0 +1,16 @@
+{
+  "type": "Feature",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[
+      [-42.810, -5.095],
+      [-42.790, -5.095],
+      [-42.790, -5.115],
+      [-42.810, -5.115],
+      [-42.810, -5.095]
+    ]]
+  },
+  "properties": {
+    "name": "Development Area Test"
+  }
+}
