@@ -1,0 +1,330 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { FileUploader } from "@/components/FileUploader";
+import { Search, MapPin, Map, Upload, Layers } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import type { QueryType, CARQueryResult, PolygonAnalysisResult, Municipality } from "@shared/schema";
+
+interface QuerySidebarProps {
+  queryType: QueryType;
+  onQueryTypeChange: (type: QueryType) => void;
+  onQueryResult: (result: CARQueryResult) => void;
+  onAnalysisResult: (result: PolygonAnalysisResult) => void;
+  selectedLayers: {
+    properties: boolean;
+    legalReserves: boolean;
+    apps: boolean;
+    development: boolean;
+  };
+  onLayersChange: (layers: any) => void;
+}
+
+export function QuerySidebar({
+  queryType,
+  onQueryTypeChange,
+  onQueryResult,
+  onAnalysisResult,
+  selectedLayers,
+  onLayersChange,
+}: QuerySidebarProps) {
+  const { toast } = useToast();
+  const [carCode, setCarCode] = useState("");
+  const [selectedMunicipality, setSelectedMunicipality] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+
+  // Fetch municipalities
+  const { data: municipalities = [] } = useQuery<Municipality[]>({
+    queryKey: ["/api/municipalities"],
+  });
+
+  // Query by CAR code
+  const carCodeQuery = useMutation({
+    mutationFn: async () => {
+      return apiRequest<CARQueryResult>("POST", "/api/query/car-code", { carCode });
+    },
+    onSuccess: (data) => {
+      onQueryResult(data);
+      toast({
+        title: "Consulta realizada",
+        description: `${data.properties.length} imóvel(is) encontrado(s)`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Erro na consulta",
+        description: "Não foi possível realizar a consulta. Verifique o código CAR.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Query by municipality
+  const municipalityQuery = useMutation({
+    mutationFn: async () => {
+      return apiRequest<CARQueryResult>("POST", "/api/query/municipality", { municipality: selectedMunicipality });
+    },
+    onSuccess: (data) => {
+      onQueryResult(data);
+      toast({
+        title: "Consulta realizada",
+        description: `${data.properties.length} imóvel(is) encontrado(s)`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Erro na consulta",
+        description: "Não foi possível realizar a consulta.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Query by coordinates
+  const coordinatesQuery = useMutation({
+    mutationFn: async () => {
+      return apiRequest<CARQueryResult>("POST", "/api/query/coordinates", {
+        latitude: parseFloat(latitude),
+        longitude: parseFloat(longitude),
+      });
+    },
+    onSuccess: (data) => {
+      onQueryResult(data);
+      toast({
+        title: "Consulta realizada",
+        description: data.properties.length > 0 
+          ? `Imóvel encontrado nas coordenadas especificadas` 
+          : "Nenhum imóvel encontrado neste ponto",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Erro na consulta",
+        description: "Não foi possível realizar a consulta. Verifique as coordenadas.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    switch (queryType) {
+      case "carCode":
+        if (carCode) carCodeQuery.mutate();
+        break;
+      case "municipality":
+        if (selectedMunicipality) municipalityQuery.mutate();
+        break;
+      case "coordinates":
+        if (latitude && longitude) coordinatesQuery.mutate();
+        break;
+    }
+  };
+
+  const isLoading = carCodeQuery.isPending || municipalityQuery.isPending || coordinatesQuery.isPending;
+
+  return (
+    <div className="w-80 h-full border-r border-border bg-sidebar overflow-y-auto flex flex-col">
+      {/* Header */}
+      <div className="p-6 border-b border-sidebar-border">
+        <h1 className="text-xl font-medium text-sidebar-foreground">EcoCAR WebGIS</h1>
+        <p className="text-sm text-muted-foreground mt-1">Sistema de Consulta ao CAR</p>
+      </div>
+
+      {/* Query Type Selection */}
+      <div className="p-6 space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="query-type">Tipo de Consulta</Label>
+          <Select value={queryType} onValueChange={(value) => onQueryTypeChange(value as QueryType)}>
+            <SelectTrigger id="query-type" data-testid="select-query-type">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="carCode">
+                <div className="flex items-center gap-2">
+                  <Search className="w-4 h-4" />
+                  <span>Por Código CAR</span>
+                </div>
+              </SelectItem>
+              <SelectItem value="municipality">
+                <div className="flex items-center gap-2">
+                  <Map className="w-4 h-4" />
+                  <span>Por Município</span>
+                </div>
+              </SelectItem>
+              <SelectItem value="coordinates">
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4" />
+                  <span>Por Coordenadas</span>
+                </div>
+              </SelectItem>
+              <SelectItem value="polygon">
+                <div className="flex items-center gap-2">
+                  <Upload className="w-4 h-4" />
+                  <span>Upload de Polígono</span>
+                </div>
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Separator />
+
+        {/* Dynamic Query Form */}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {queryType === "carCode" && (
+            <div className="space-y-2">
+              <Label htmlFor="car-code">Código do Imóvel CAR</Label>
+              <Input
+                id="car-code"
+                data-testid="input-car-code"
+                placeholder="Ex: PI-5305802-1234567890ABCDEF"
+                value={carCode}
+                onChange={(e) => setCarCode(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Digite o código completo do imóvel rural
+              </p>
+            </div>
+          )}
+
+          {queryType === "municipality" && (
+            <div className="space-y-2">
+              <Label htmlFor="municipality">Município</Label>
+              <Select value={selectedMunicipality} onValueChange={setSelectedMunicipality}>
+                <SelectTrigger id="municipality" data-testid="select-municipality">
+                  <SelectValue placeholder="Selecione um município" />
+                </SelectTrigger>
+                <SelectContent>
+                  {municipalities.map((m) => (
+                    <SelectItem key={m.id} value={m.name}>
+                      {m.name} - {m.state} ({m.propertyCount} imóveis)
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {queryType === "coordinates" && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="latitude">Latitude</Label>
+                <Input
+                  id="latitude"
+                  data-testid="input-latitude"
+                  type="number"
+                  step="0.000001"
+                  placeholder="-5.089217"
+                  value={latitude}
+                  onChange={(e) => setLatitude(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="longitude">Longitude</Label>
+                <Input
+                  id="longitude"
+                  data-testid="input-longitude"
+                  type="number"
+                  step="0.000001"
+                  placeholder="-42.801597"
+                  value={longitude}
+                  onChange={(e) => setLongitude(e.target.value)}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Use coordenadas WGS84 (EPSG:4326)
+              </p>
+            </div>
+          )}
+
+          {queryType === "polygon" && (
+            <div className="space-y-4">
+              <FileUploader onAnalysisResult={onAnalysisResult} />
+              <p className="text-xs text-muted-foreground">
+                Formatos aceitos: GeoJSON, KML, Shapefile (ZIP)
+              </p>
+            </div>
+          )}
+
+          {queryType !== "polygon" && (
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={isLoading}
+              data-testid="button-execute-query"
+            >
+              {isLoading ? "Consultando..." : "Executar Consulta"}
+            </Button>
+          )}
+        </form>
+      </div>
+
+      {/* Layer Controls */}
+      <div className="mt-auto p-6 border-t border-sidebar-border">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 text-sm">
+            <Layers className="w-4 h-4" />
+            <span className="font-medium">Controle de Camadas</span>
+          </div>
+          
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={selectedLayers.properties}
+                onChange={(e) => onLayersChange({ ...selectedLayers, properties: e.target.checked })}
+                className="rounded border-input"
+                data-testid="checkbox-layer-properties"
+              />
+              <span>Imóveis CAR</span>
+            </label>
+            
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={selectedLayers.legalReserves}
+                onChange={(e) => onLayersChange({ ...selectedLayers, legalReserves: e.target.checked })}
+                className="rounded border-input"
+                data-testid="checkbox-layer-reserves"
+              />
+              <span>Reserva Legal</span>
+            </label>
+            
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={selectedLayers.apps}
+                onChange={(e) => onLayersChange({ ...selectedLayers, apps: e.target.checked })}
+                className="rounded border-input"
+                data-testid="checkbox-layer-app"
+              />
+              <span>APP</span>
+            </label>
+            
+            {selectedLayers.development && (
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={selectedLayers.development}
+                  onChange={(e) => onLayersChange({ ...selectedLayers, development: e.target.checked })}
+                  className="rounded border-input"
+                  data-testid="checkbox-layer-development"
+                />
+                <span>Empreendimento</span>
+              </label>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

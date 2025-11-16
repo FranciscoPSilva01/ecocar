@@ -1,0 +1,209 @@
+import { useEffect, useRef } from "react";
+import { MapContainer, TileLayer, GeoJSON, useMap, Marker, Popup } from "react-leaflet";
+import type { Map as LeafletMap } from "leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import type { CARQueryResult, PolygonAnalysisResult } from "@shared/schema";
+
+// Fix for default marker icons in Leaflet with Vite
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+  iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
+  shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+});
+
+interface MapViewProps {
+  center: [number, number];
+  zoom: number;
+  queryResult: CARQueryResult | null;
+  analysisResult: PolygonAnalysisResult | null;
+  selectedLayers: {
+    properties: boolean;
+    legalReserves: boolean;
+    apps: boolean;
+    development: boolean;
+  };
+  onMapClick: (lat: number, lng: number) => void;
+}
+
+function MapController({ center, zoom }: { center: [number, number]; zoom: number }) {
+  const map = useMap();
+  
+  useEffect(() => {
+    map.setView(center, zoom);
+  }, [center, zoom, map]);
+  
+  return null;
+}
+
+export function MapView({
+  center,
+  zoom,
+  queryResult,
+  analysisResult,
+  selectedLayers,
+  onMapClick,
+}: MapViewProps) {
+  const mapRef = useRef<LeafletMap | null>(null);
+
+  const propertyStyle = {
+    color: "#2563eb",
+    weight: 2,
+    fillColor: "#3b82f6",
+    fillOpacity: 0.2,
+  };
+
+  const rlStyle = {
+    color: "#16a34a",
+    weight: 2,
+    fillColor: "#22c55e",
+    fillOpacity: 0.3,
+  };
+
+  const appStyle = {
+    color: "#0284c7",
+    weight: 2,
+    fillColor: "#0ea5e9",
+    fillOpacity: 0.3,
+  };
+
+  const developmentStyle = {
+    color: "#dc2626",
+    weight: 3,
+    fillColor: "#ef4444",
+    fillOpacity: 0.1,
+    dashArray: "10, 5",
+  };
+
+  return (
+    <div className="h-full w-full" data-testid="map-container">
+      <MapContainer
+        center={center}
+        zoom={zoom}
+        className="h-full w-full z-0"
+        ref={mapRef}
+        scrollWheelZoom={true}
+      >
+        <MapController center={center} zoom={zoom} />
+        
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+
+        {/* CAR Properties */}
+        {queryResult && selectedLayers.properties && queryResult.properties.map((property) => (
+          <GeoJSON
+            key={property.id}
+            data={property.geometry}
+            style={propertyStyle}
+          >
+            <Popup>
+              <div className="p-2">
+                <p className="font-medium">Código CAR: {property.carCode}</p>
+                <p className="text-sm text-muted-foreground">Município: {property.municipality}</p>
+                <p className="text-sm text-muted-foreground">Área: {property.area.toFixed(2)} ha</p>
+                <p className="text-sm text-muted-foreground">Status: {property.status}</p>
+              </div>
+            </Popup>
+          </GeoJSON>
+        ))}
+
+        {/* Legal Reserves */}
+        {queryResult && selectedLayers.legalReserves && queryResult.legalReserves.map((rl) => (
+          <GeoJSON
+            key={rl.id}
+            data={rl.geometry}
+            style={rlStyle}
+          >
+            <Popup>
+              <div className="p-2">
+                <p className="font-medium">Reserva Legal</p>
+                <p className="text-sm text-muted-foreground">Área: {rl.area.toFixed(2)} ha</p>
+              </div>
+            </Popup>
+          </GeoJSON>
+        ))}
+
+        {/* APP Areas */}
+        {queryResult && selectedLayers.apps && queryResult.apps.map((app) => (
+          <GeoJSON
+            key={app.id}
+            data={app.geometry}
+            style={appStyle}
+          >
+            <Popup>
+              <div className="p-2">
+                <p className="font-medium">APP - {app.type}</p>
+                <p className="text-sm text-muted-foreground">Área: {app.area.toFixed(2)} ha</p>
+              </div>
+            </Popup>
+          </GeoJSON>
+        ))}
+
+        {/* Development Polygon */}
+        {analysisResult && selectedLayers.development && (
+          <GeoJSON
+            data={analysisResult.developmentPolygon}
+            style={developmentStyle}
+          >
+            <Popup>
+              <div className="p-2">
+                <p className="font-medium">Polígono do Empreendimento</p>
+              </div>
+            </Popup>
+          </GeoJSON>
+        )}
+
+        {/* Intersected Properties from Analysis */}
+        {analysisResult && selectedLayers.properties && analysisResult.intersections.map((intersection) => (
+          <GeoJSON
+            key={intersection.property.id}
+            data={intersection.property.geometry}
+            style={{ ...propertyStyle, fillOpacity: 0.4 }}
+          >
+            <Popup>
+              <div className="p-2">
+                <p className="font-medium">Código CAR: {intersection.property.carCode}</p>
+                <p className="text-sm text-muted-foreground">Sobreposição: {intersection.overlapArea.toFixed(2)} ha ({intersection.percentageOverlap.toFixed(1)}%)</p>
+                <p className="text-sm text-muted-foreground">RL Afetada: {intersection.rlAffected.toFixed(2)} ha</p>
+                <p className="text-sm text-muted-foreground">APP Afetada: {intersection.appAffected.toFixed(2)} ha</p>
+              </div>
+            </Popup>
+          </GeoJSON>
+        ))}
+      </MapContainer>
+
+      {/* Layer Control Legend */}
+      <div className="absolute top-4 right-4 z-[1000] bg-card border border-card-border rounded-lg p-4 shadow-md">
+        <h3 className="font-medium text-sm mb-3">Camadas</h3>
+        <div className="space-y-2 text-sm">
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 border-2 border-[#2563eb] bg-[#3b82f6]/20 rounded-sm"></div>
+            <span>Imóveis CAR</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 border-2 border-[#16a34a] bg-[#22c55e]/30 rounded-sm"></div>
+            <span>Reserva Legal</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 border-2 border-[#0284c7] bg-[#0ea5e9]/30 rounded-sm"></div>
+            <span>APP</span>
+          </div>
+          {analysisResult && (
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 border-2 border-[#dc2626] bg-[#ef4444]/10 rounded-sm" style={{ borderStyle: "dashed" }}></div>
+              <span>Empreendimento</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Coordinates Display */}
+      <div className="absolute bottom-4 left-4 z-[1000] bg-card border border-card-border rounded-lg px-3 py-2 text-xs font-mono">
+        Centro: {center[0].toFixed(4)}°, {center[1].toFixed(4)}°
+      </div>
+    </div>
+  );
+}

@@ -1,13 +1,295 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import multer from "multer";
 import { storage } from "./storage";
+import {
+  isPointInProperty,
+  calculateIntersection,
+  calculateTotalArea,
+} from "./spatialAnalysis";
+import type {
+  CARQueryResult,
+  PolygonAnalysisResult,
+  QueryByCarCodeRequest,
+  QueryByMunicipalityRequest,
+  QueryByCoordinatesRequest,
+} from "@shared/schema";
+import {
+  queryByCarCodeSchema,
+  queryByMunicipalitySchema,
+  queryByCoordinatesSchema,
+} from "@shared/schema";
+import shp from "shpjs";
+import JSZip from "jszip";
+import type { Feature, Polygon } from "geojson";
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Get all municipalities
+  app.get("/api/municipalities", async (req, res) => {
+    try {
+      const municipalities = await storage.getAllMunicipalities();
+      res.json(municipalities);
+    } catch (error) {
+      console.error("Error fetching municipalities:", error);
+      res.status(500).json({ error: "Failed to fetch municipalities" });
+    }
+  });
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Query by CAR code
+  app.post("/api/query/car-code", async (req, res) => {
+    try {
+      const validation = queryByCarCodeSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid request", details: validation.error });
+      }
+      
+      const { carCode } = validation.data;
+
+      const property = await storage.getPropertyByCarCode(carCode);
+      
+      if (!property) {
+        return res.json({
+          properties: [],
+          legalReserves: [],
+          apps: [],
+          totalArea: 0,
+          totalRLArea: 0,
+          totalAPPArea: 0,
+        } as CARQueryResult);
+      }
+
+      const legalReserves = await storage.getLegalReservesByPropertyId(property.id);
+      const apps = await storage.getAPPsByPropertyId(property.id);
+
+      const result: CARQueryResult = {
+        properties: [property],
+        legalReserves,
+        apps,
+        totalArea: property.area,
+        totalRLArea: legalReserves.reduce((sum, rl) => sum + rl.area, 0),
+        totalAPPArea: apps.reduce((sum, app) => sum + app.area, 0),
+      };
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error querying by CAR code:", error);
+      res.status(500).json({ error: "Failed to query by CAR code" });
+    }
+  });
+
+  // Query by municipality
+  app.post("/api/query/municipality", async (req, res) => {
+    try {
+      const validation = queryByMunicipalitySchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid request", details: validation.error });
+      }
+      
+      const { municipality } = validation.data;
+
+      const properties = await storage.getPropertiesByMunicipality(municipality);
+
+      if (properties.length === 0) {
+        return res.json({
+          properties: [],
+          legalReserves: [],
+          apps: [],
+          totalArea: 0,
+          totalRLArea: 0,
+          totalAPPArea: 0,
+        } as CARQueryResult);
+      }
+
+      const allLegalReserves: any[] = [];
+      const allAPPs: any[] = [];
+      let totalRLArea = 0;
+      let totalAPPArea = 0;
+
+      for (const property of properties) {
+        const legalReserves = await storage.getLegalReservesByPropertyId(property.id);
+        const apps = await storage.getAPPsByPropertyId(property.id);
+        
+        allLegalReserves.push(...legalReserves);
+        allAPPs.push(...apps);
+        
+        totalRLArea += legalReserves.reduce((sum, rl) => sum + rl.area, 0);
+        totalAPPArea += apps.reduce((sum, app) => sum + app.area, 0);
+      }
+
+      const result: CARQueryResult = {
+        properties,
+        legalReserves: allLegalReserves,
+        apps: allAPPs,
+        totalArea: properties.reduce((sum, p) => sum + p.area, 0),
+        totalRLArea,
+        totalAPPArea,
+      };
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error querying by municipality:", error);
+      res.status(500).json({ error: "Failed to query by municipality" });
+    }
+  });
+
+  // Query by coordinates
+  app.post("/api/query/coordinates", async (req, res) => {
+    try {
+      const validation = queryByCoordinatesSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid request", details: validation.error });
+      }
+      
+      const { latitude, longitude } = validation.data;
+
+      const allProperties = await storage.getAllProperties();
+      const foundProperty = allProperties.find((property) =>
+        isPointInProperty([longitude, latitude], property)
+      );
+
+      if (!foundProperty) {
+        return res.json({
+          properties: [],
+          legalReserves: [],
+          apps: [],
+          totalArea: 0,
+          totalRLArea: 0,
+          totalAPPArea: 0,
+        } as CARQueryResult);
+      }
+
+      const legalReserves = await storage.getLegalReservesByPropertyId(foundProperty.id);
+      const apps = await storage.getAPPsByPropertyId(foundProperty.id);
+
+      const result: CARQueryResult = {
+        properties: [foundProperty],
+        legalReserves,
+        apps,
+        totalArea: foundProperty.area,
+        totalRLArea: legalReserves.reduce((sum, rl) => sum + rl.area, 0),
+        totalAPPArea: apps.reduce((sum, app) => sum + app.area, 0),
+      };
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error querying by coordinates:", error);
+      res.status(500).json({ error: "Failed to query by coordinates" });
+    }
+  });
+
+  // Polygon upload and intersection analysis
+  app.post("/api/analyze/polygon", upload.single("file"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      let parsedFeature: any;
+
+      const fileName = req.file.originalname.toLowerCase();
+      
+      if (fileName.endsWith(".geojson") || fileName.endsWith(".json")) {
+        // Parse GeoJSON
+        const geojson = JSON.parse(req.file.buffer.toString());
+        
+        if (geojson.type === "FeatureCollection" && geojson.features.length > 0) {
+          parsedFeature = geojson.features[0];
+        } else if (geojson.type === "Feature") {
+          parsedFeature = geojson;
+        } else {
+          return res.status(400).json({ error: "Invalid GeoJSON format" });
+        }
+      } else if (fileName.endsWith(".kml")) {
+        // Parse KML (simplified - in production use a proper KML parser)
+        return res.status(400).json({ error: "KML parsing not yet implemented. Please use GeoJSON or Shapefile." });
+      } else if (fileName.endsWith(".zip")) {
+        // Parse Shapefile ZIP
+        try {
+          const arrayBuffer = req.file.buffer.buffer.slice(
+            req.file.buffer.byteOffset,
+            req.file.buffer.byteOffset + req.file.buffer.byteLength
+          );
+          const geojson = await shp(arrayBuffer);
+          
+          if (geojson.features && geojson.features.length > 0) {
+            parsedFeature = geojson.features[0];
+          } else {
+            return res.status(400).json({ error: "No features found in shapefile" });
+          }
+        } catch (shpError) {
+          console.error("Shapefile parsing error:", shpError);
+          return res.status(400).json({ error: "Invalid shapefile format" });
+        }
+      } else {
+        return res.status(400).json({ error: "Unsupported file format" });
+      }
+
+      // Validate geometry type
+      if (!parsedFeature || !parsedFeature.geometry) {
+        return res.status(400).json({ error: "Invalid feature: missing geometry" });
+      }
+
+      const geometryType = parsedFeature.geometry.type;
+      if (geometryType !== "Polygon" && geometryType !== "MultiPolygon") {
+        return res.status(400).json({ 
+          error: `Unsupported geometry type: ${geometryType}. Only Polygon and MultiPolygon are supported.` 
+        });
+      }
+
+      // Convert to Polygon feature (handle MultiPolygon by using first polygon)
+      let developmentPolygon: Feature<Polygon>;
+      if (geometryType === "MultiPolygon") {
+        developmentPolygon = {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: parsedFeature.geometry.coordinates[0],
+          },
+          properties: parsedFeature.properties || {},
+        };
+      } else {
+        developmentPolygon = parsedFeature as Feature<Polygon>;
+      }
+
+      // Perform intersection analysis
+      const allProperties = await storage.getAllProperties();
+      const allLegalReserves = await storage.getAllLegalReserves();
+      const allAPPs = await storage.getAllAPPs();
+
+      const intersections = calculateIntersection(
+        developmentPolygon,
+        allProperties,
+        allLegalReserves,
+        allAPPs
+      );
+
+      const summary = {
+        totalIntersectedProperties: intersections.length,
+        totalOverlapArea: intersections.reduce((sum, i) => sum + i.overlapArea, 0),
+        totalRLAffected: intersections.reduce((sum, i) => sum + i.rlAffected, 0),
+        totalAPPAffected: intersections.reduce((sum, i) => sum + i.appAffected, 0),
+      };
+
+      const result: PolygonAnalysisResult = {
+        developmentPolygon,
+        intersections,
+        summary,
+      };
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error analyzing polygon:", error);
+      res.status(500).json({ error: "Failed to analyze polygon" });
+    }
+  });
 
   const httpServer = createServer(app);
 
