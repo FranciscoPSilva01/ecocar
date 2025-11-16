@@ -115,12 +115,23 @@ export class MemStorage implements IStorage {
       const features = geojson.features.slice(0, MAX_PROPERTIES);
       console.log(`Carregando ${features.length} de ${geojson.features.length} imóveis (limitado para performance)`);
 
-      features.forEach((feature: any) => {
+      // Log first feature to see column names
+      if (features.length > 0 && features[0].properties) {
+        console.log("Colunas do shapefile de imóveis:", Object.keys(features[0].properties).join(", "));
+        console.log("Exemplo de dados:", JSON.stringify(features[0].properties).substring(0, 200));
+      }
+
+      features.forEach((feature: any, index: number) => {
         const props = feature.properties;
         const carCode = props?.cod_imovel || props?.COD_IMOVEL || props?.codigo || `PI-${randomUUID().slice(0, 8)}`;
         const municipality = props?.nom_munici || props?.NOM_MUNICI || props?.municipio || "Desconhecido";
         const area = parseFloat(props?.area_ha || props?.AREA_HA || props?.area || 0);
         const status = props?.situacao || props?.SITUACAO || "active";
+        
+        // Log primeiros 3 municípios para debug
+        if (index < 3) {
+          console.log(`Imóvel ${index + 1}: Município="${municipality}", CAR="${carCode.substring(0, 20)}..."`);
+        }
 
         let geometry: Feature<Polygon>;
         if (feature.geometry.type === "Polygon") {
@@ -155,8 +166,12 @@ export class MemStorage implements IStorage {
       // Update municipality property counts
       this.municipalities.forEach((mun) => {
         const count = municipalityCounts.get(mun.name) || 0;
-        mun.propertyCount = count;
+        if (count > 0) {
+          mun.propertyCount = count;
+        }
       });
+      
+      console.log(`Municípios com imóveis: ${Array.from(this.municipalities.values()).filter(m => m.propertyCount > 0).length}`);
 
       console.log(`✓ ${this.properties.size} imóveis carregados`);
     } catch (error) {

@@ -83,7 +83,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Query by municipality
+  // Query by municipality (sem geometrias para otimizar performance)
   app.post("/api/query/municipality", async (req, res) => {
     try {
       const validation = queryByMunicipalitySchema.safeParse(req.body);
@@ -107,6 +107,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } as CARQueryResult);
       }
 
+      // Remover geometrias para otimizar (listagem não precisa de polígonos)
+      const propertiesWithoutGeometry = properties.map(p => ({
+        ...p,
+        geometry: undefined as any, // Não enviar geometria para economizar dados
+      }));
+
       const allLegalReserves: any[] = [];
       const allAPPs: any[] = [];
       let totalRLArea = 0;
@@ -116,15 +122,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const legalReserves = await storage.getLegalReservesByPropertyId(property.id);
         const apps = await storage.getAPPsByPropertyId(property.id);
         
-        allLegalReserves.push(...legalReserves);
-        allAPPs.push(...apps);
+        // Remover geometrias das RLs e APPs também
+        allLegalReserves.push(...legalReserves.map(rl => ({ ...rl, geometry: undefined as any })));
+        allAPPs.push(...apps.map(app => ({ ...app, geometry: undefined as any })));
         
         totalRLArea += legalReserves.reduce((sum, rl) => sum + rl.area, 0);
         totalAPPArea += apps.reduce((sum, app) => sum + app.area, 0);
       }
 
       const result: CARQueryResult = {
-        properties,
+        properties: propertiesWithoutGeometry,
         legalReserves: allLegalReserves,
         apps: allAPPs,
         totalArea: properties.reduce((sum, p) => sum + p.area, 0),
