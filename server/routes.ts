@@ -84,7 +84,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Query by municipality (sem geometrias para otimizar performance)
+  // Query by municipality (limitado a 100 imóveis para performance)
   app.post("/api/query/municipality", async (req, res) => {
     try {
       const validation = queryByMunicipalitySchema.safeParse(req.body);
@@ -95,9 +95,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { municipality } = validation.data;
 
-      const properties = await storage.getPropertiesByMunicipality(municipality);
+      const allProperties = await storage.getPropertiesByMunicipality(municipality);
 
-      if (properties.length === 0) {
+      if (allProperties.length === 0) {
         return res.json({
           properties: [],
           legalReserves: [],
@@ -108,37 +108,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } as CARQueryResult);
       }
 
-      // Remover geometrias para otimizar (listagem não precisa de polígonos)
-      const propertiesWithoutGeometry = properties.map(p => ({
-        ...p,
-        geometry: undefined as any, // Não enviar geometria para economizar dados
-      }));
+      // Limitar a 100 propriedades para evitar timeout
+      const LIMIT = 100;
+      const properties = allProperties.slice(0, LIMIT);
+      const hasMore = allProperties.length > LIMIT;
+
+      console.log(`Retornando ${properties.length} de ${allProperties.length} imóveis do município ${municipality}`);
 
       const allLegalReserves: any[] = [];
       const allAPPs: any[] = [];
       let totalRLArea = 0;
       let totalAPPArea = 0;
 
+      // Buscar RLs e APPs para as propriedades limitadas
       for (const property of properties) {
-        const legalReserves = await storage.getLegalReservesByPropertyId(property.id);
+        const legalReserves = await storage.getLegalReservesByCarCode(property.carCode);
         const apps = await storage.getAPPsByPropertyId(property.id);
         
-        // Remover geometrias das RLs e APPs também
-        allLegalReserves.push(...legalReserves.map(rl => ({ ...rl, geometry: undefined as any })));
-        allAPPs.push(...apps.map(app => ({ ...app, geometry: undefined as any })));
+        allLegalReserves.push(...legalReserves);
+        allAPPs.push(...apps);
         
         totalRLArea += legalReserves.reduce((sum, rl) => sum + rl.area, 0);
         totalAPPArea += apps.reduce((sum, app) => sum + app.area, 0);
       }
 
       const result: CARQueryResult = {
-        properties: propertiesWithoutGeometry,
+        properties,
         legalReserves: allLegalReserves,
         apps: allAPPs,
         totalArea: properties.reduce((sum, p) => sum + p.area, 0),
         totalRLArea,
         totalAPPArea,
       };
+
+      if (hasMore) {
+        console.log(`⚠️  Atenção: Município tem ${allProperties.length} imóveis, retornando apenas ${LIMIT}`);
+      }
 
       res.json(result);
     } catch (error) {

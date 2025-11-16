@@ -22,12 +22,16 @@ export default function Home() {
     setAnalysisResult(null);
     
     // Center map on first property if available
-    if (result.properties.length > 0 && result.properties[0].geometry.geometry.coordinates.length > 0) {
-      const coords = result.properties[0].geometry.geometry.coordinates[0][0];
-      if (coords && coords.length === 2) {
-        setMapCenter([coords[1], coords[0]]);
-        setMapZoom(14);
+    try {
+      if (result.properties.length > 0 && result.properties[0].geometry?.geometry?.coordinates?.length > 0) {
+        const coords = result.properties[0].geometry.geometry.coordinates[0][0];
+        if (coords && coords.length === 2) {
+          setMapCenter([coords[1], coords[0]]);
+          setMapZoom(14);
+        }
       }
+    } catch (error) {
+      console.warn("Error centering map on result:", error);
     }
   };
 
