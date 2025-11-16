@@ -509,7 +509,75 @@ export class MemStorage implements IStorage {
   }
 
   async getPropertyByCarCode(carCode: string): Promise<CARProperty | undefined> {
-    return Array.from(this.properties.values()).find((p) => p.carCode === carCode);
+    // First, try to find in memory (fast)
+    const inMemory = Array.from(this.properties.values()).find((p) => p.carCode === carCode);
+    if (inMemory) {
+      return inMemory;
+    }
+
+    // If not in memory, search directly in the shapefile (slower but finds everything)
+    try {
+      console.log(`Código CAR "${carCode}" não encontrado na memória. Buscando no shapefile completo...`);
+      const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1763274317619.zip"));
+      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const geojson = await shp(arrayBuffer);
+      
+      if (!geojson.features || geojson.features.length === 0) {
+        return undefined;
+      }
+
+      // Search for the CAR code in all features
+      const feature = geojson.features.find((f: any) => {
+        const codImovel = f.properties?.cod_imovel || f.properties?.COD_IMOVEL || f.properties?.codigo;
+        return codImovel === carCode;
+      });
+
+      if (!feature) {
+        console.log(`Código CAR "${carCode}" não encontrado no shapefile (total de ${geojson.features.length} imóveis)`);
+        return undefined;
+      }
+
+      // Found it! Parse and return
+      const props = feature.properties;
+      const municipality = props?.nom_munici || props?.NOM_MUNICI || props?.municipio || "Desconhecido";
+      const area = parseFloat(props?.area_ha || props?.AREA_HA || props?.area || 0);
+      const status = props?.situacao || props?.SITUACAO || "active";
+
+      let geometry: Feature<Polygon>;
+      if (feature.geometry.type === "Polygon") {
+        geometry = feature as Feature<Polygon>;
+      } else if (feature.geometry.type === "MultiPolygon") {
+        geometry = {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: feature.geometry.coordinates[0],
+          },
+          properties: feature.properties || {},
+        };
+      } else {
+        return undefined;
+      }
+
+      const property: CARProperty = {
+        id: randomUUID(),
+        carCode,
+        municipality,
+        state: "PI",
+        area,
+        status: status === "Ativo" || status === "ativo" ? "active" : status === "Cancelado" || status === "cancelado" ? "cancelled" : "pending",
+        geometry,
+      };
+
+      // Add to memory for future queries
+      this.properties.set(property.id, property);
+      console.log(`✓ Imóvel "${carCode}" encontrado e adicionado à memória (${municipality}, ${area.toFixed(2)} ha)`);
+
+      return property;
+    } catch (error) {
+      console.error("Erro ao buscar no shapefile:", error);
+      return undefined;
+    }
   }
 
   async getPropertiesByMunicipality(municipality: string): Promise<CARProperty[]> {
