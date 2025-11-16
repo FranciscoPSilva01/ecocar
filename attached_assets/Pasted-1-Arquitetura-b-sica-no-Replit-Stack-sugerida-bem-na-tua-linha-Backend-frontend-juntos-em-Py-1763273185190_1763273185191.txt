@@ -1,0 +1,236 @@
+1. Arquitetura básica no Replit
+
+Stack sugerida (bem na tua linha):
+
+Backend + frontend juntos em Python (Streamlit)
+
+Interface, upload de arquivos, formulários de busca.
+
+Bibliotecas principais
+
+streamlit, geopandas, shapely, pyproj, folium, streamlit-folium, requests.
+
+Fonte de dados CAR
+
+Para protótipo: arquivos locais (GeoPackage/GeoJSON) com:
+
+imóveis do CAR
+
+RL
+
+APP
+
+Para produção:
+
+ou CAR nacional pré-processado em um PostGIS numa instância externa (Supabase, por exemplo)
+
+ou consumir serviços WFS/WMS do CAR e de parceiros (GeoServer do CAR, MapBiomas, etc.). 
+Forest GIS
++1
+
+Estrutura de pastas no Replit (sugestão):
+
+.
+├── main.py                  # app Streamlit
+├── car_service.py           # funções de consulta ao CAR (local + web)
+├── geo_utils.py             # utilitários geoespaciais
+├── data/
+│   ├── car_imoveis.gpkg     # limites dos imóveis
+│   ├── car_rl.gpkg          # reservas legais
+│   └── car_app.gpkg         # APPs
+└── requirements.txt
+
+2. Fluxos de uso que o sistema precisa ter
+2.1. Consulta por código do imóvel (CAR)
+
+Usuário digita o código CAR na barra lateral.
+
+O backend:
+
+Primeiro procura na tua base local (GeoPackage/PostGIS).
+
+Se não achar, opcionalmente chama um serviço externo que baixa shapefile de um imóvel a partir do número do CAR (ex.: API da Infosimples, que baixa o ZIP com shapefiles). 
+Infosimples
+
+Com o GeoDataFrame encontrado:
+
+Centra o mapa na geometria do imóvel.
+
+Desenha:
+
+camada do imóvel
+
+RL
+
+APP
+
+Exibe tabela com: código, município, área total, área de RL, área de APP, situação do CAR etc.
+
+Botão para baixar o polígono (GeoJSON ou SHP em ZIP).
+
+2.2. Consulta por município
+
+Sidebar com selectbox de município (lista vem da própria tabela de imóveis).
+
+Ao selecionar:
+
+Filtra todos os CAR do município.
+
+Plota todos no mapa (cluster ou simplificado se tiver muita feição).
+
+Mostra uma tabela com:
+
+código do imóvel
+
+área
+
+situação
+
+% RL em relação à área
+
+Opcional:
+
+Filtro extra: por situação (ativo, em análise, etc.).
+
+Para alimentar isso você pode pré-baixar os shapefiles de CAR por município (pelo portal do CAR ou outros repositórios, como tutoriais mostram) 
+webambiente.cnptia.embrapa.br
++1
+ ou usar bases tratadas, como a do Base dos Dados, que já organiza CAR em tabelas. 
+Base dos Dados
+
+2.3. Consulta por coordenadas geográficas
+
+Duas possibilidades:
+
+a) Usuário digita lat/lon (WGS84).
+
+b) Usuário clica no mapa (Leaflet/Folium) e o clique gera a coordenada.
+
+Fluxo:
+
+Cria um Point com a coordenada.
+
+Faz sjoin (spatial join) com os imóveis do CAR:
+
+Se cair dentro de algum imóvel, mostra o registro(s) CAR correspondente.
+
+Senão, exibe mensagem que não há CAR declarado naquele ponto.
+
+Exibe no mapa:
+
+ponto clicado
+
+imóvel do CAR que contém o ponto (destacado).
+
+2.4. Upload de polígono do empreendimento
+
+Na sidebar, st.file_uploader aceitando:
+
+GeoJSON
+
+KML
+
+Shapefile (como ZIP com .shp/.shx/.dbf/.prj)
+
+Converte o arquivo para GeoDataFrame (garantindo CRS = EPSG:4326 ou 4674).
+
+Faz overlay/interseção com:
+
+layer de imóveis CAR
+
+layer de RL
+
+layer de APP
+
+Resultados:
+
+Lista de imóveis CAR que intersectam o empreendimento (código, área de sobreposição).
+
+Área do empreendimento que cai em RL e em APP.
+
+Mapa:
+
+polígono do empreendimento em uma cor
+
+imóveis CAR intersectados em outra cor
+
+RL/APP destacadas em camadas separadas com controle de lig/ desligar.
+
+3. Interface no Streamlit (layout)
+
+Imagina algo assim:
+
+Sidebar (menu lateral)
+
+Logo EcoSínese + nome do sistema (ex.: EcoCAR WebGIS 😄)
+
+Selectbox “Tipo de consulta”:
+
+“Por código CAR”
+
+“Por município”
+
+“Por coordenadas”
+
+“Por polígono do empreendimento”
+
+Campos dinâmicos mudam conforme a opção:
+
+Código CAR → st.text_input
+
+Município → st.selectbox
+
+Coordenadas → st.number_input ou clique no mapa
+
+Polígono → st.file_uploader
+
+Botão “Executar consulta”
+
+Corpo da página
+
+Mapa Folium (embutido com streamlit-folium) com:
+
+base OSM
+
+camadas: imóveis, RL, APP, empreendimento
+
+controle de layers
+
+Abaixo do mapa:
+
+Resumo numérico (cards com st.metric):
+
+nº de imóveis encontrados
+
+área total dos imóveis
+
+área de RL e APP afetadas, etc.
+
+Tabela de atributos (st.dataframe) com filtros.
+
+4. Integração com dados reais do CAR
+
+Você tem três estratégias:
+
+Baixar shapefiles locais (por município/estado) do CAR via consulta pública (como vários tutoriais mostram) e manter na pasta data ou em um bucket. 
+webambiente.cnptia.embrapa.br
++1
+
+Usar serviços OGC (WFS/WMS):
+
+Há um GeoServer do CAR com WFS (geoserver.car.gov.br) que foi divulgado para acesso aos perímetros de imóveis. 
+Forest GIS
+
+Alguns estados e instituições (ex.: MapBiomas, secretarias estaduais) também publicam camadas CAR via WMS/WFS e shapefiles. 
+SEMAS Pará
++1
+
+Montar sua própria base:
+
+Baixa os dados nacionais (por UF/município), importa para um banco PostGIS (por ex. Supabase) e o teu app no Replit se conecta via psycopg2 ou sqlalchemy + geoalchemy.
+
+Para um MVP no Replit, eu faria assim:
+
+Primeiro: modo offline com alguns municípios de interesse (Teresina, Altos, etc.) em arquivos .gpkg dentro da pasta data.
+
+Depois, se o projeto virar produto, migrar essa lógica para um PostGIS na nuvem.
