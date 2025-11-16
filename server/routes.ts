@@ -64,7 +64,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } as CARQueryResult);
       }
 
-      const legalReserves = await storage.getLegalReservesByPropertyId(property.id);
+      // Buscar RLs pelo código CAR (cod_imovel no shapefile)
+      const legalReserves = await storage.getLegalReservesByCarCode(carCode);
       const apps = await storage.getAPPsByPropertyId(property.id);
 
       const result: CARQueryResult = {

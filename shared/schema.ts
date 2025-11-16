@@ -16,6 +16,7 @@ export interface CARProperty {
 export interface LegalReserve {
   id: string;
   propertyId: string;
+  carCode?: string; // CAR code from shapefile
   area: number; // in hectares
   geometry: Feature<Polygon>;
 }

@@ -19,6 +19,7 @@ export interface IStorage {
   
   // Legal Reserves
   getLegalReservesByPropertyId(propertyId: string): Promise<LegalReserve[]>;
+  getLegalReservesByCarCode(carCode: string): Promise<LegalReserve[]>;
   getAllLegalReserves(): Promise<LegalReserve[]>;
   
   // APP Areas
@@ -268,6 +269,7 @@ export class MemStorage implements IStorage {
         const rl: LegalReserve = {
           id: randomUUID(),
           propertyId,
+          carCode, // Store CAR code for direct lookup
           area,
           geometry,
         };
@@ -589,6 +591,12 @@ export class MemStorage implements IStorage {
   async getLegalReservesByPropertyId(propertyId: string): Promise<LegalReserve[]> {
     return Array.from(this.legalReserves.values()).filter(
       (rl) => rl.propertyId === propertyId
+    );
+  }
+
+  async getLegalReservesByCarCode(carCode: string): Promise<LegalReserve[]> {
+    return Array.from(this.legalReserves.values()).filter(
+      (rl) => rl.carCode === carCode
     );
   }
 
