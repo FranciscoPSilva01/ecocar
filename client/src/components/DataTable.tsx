@@ -31,7 +31,7 @@ export function DataTable({ queryResult, analysisResult }: DataTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {queryResult.properties.length === 0 ? (
+            {!Array.isArray(queryResult.properties) || queryResult.properties.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                   Nenhum imóvel encontrado
@@ -39,8 +39,10 @@ export function DataTable({ queryResult, analysisResult }: DataTableProps) {
               </TableRow>
             ) : (
               queryResult.properties.map((property) => {
-                const rl = queryResult.legalReserves.find(r => r.propertyId === property.id);
-                const apps = queryResult.apps.filter(a => a.propertyId === property.id);
+                const legalReserves = Array.isArray(queryResult.legalReserves) ? queryResult.legalReserves : [];
+                const allApps = Array.isArray(queryResult.apps) ? queryResult.apps : [];
+                const rl = legalReserves.find(r => r.propertyId === property.id);
+                const apps = allApps.filter(a => a.propertyId === property.id);
                 const totalAppArea = apps.reduce((sum, app) => sum + app.area, 0);
 
                 return (
@@ -89,7 +91,7 @@ export function DataTable({ queryResult, analysisResult }: DataTableProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {analysisResult.intersections.length === 0 ? (
+            {!Array.isArray(analysisResult.intersections) || analysisResult.intersections.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
                   Nenhuma interseção encontrada
