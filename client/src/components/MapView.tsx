@@ -214,7 +214,7 @@ export function MapView({
       </MapContainer>
 
       {/* Layer Control Legend */}
-      <div className="absolute top-4 right-4 z-[1000] bg-card border border-card-border rounded-lg p-4 shadow-md">
+      <div className="absolute top-4 left-4 z-[400] bg-card border border-card-border rounded-lg p-4 shadow-md">
         <h3 className="font-medium text-sm mb-3">Camadas</h3>
         <div className="space-y-2 text-sm">
           <div className="flex items-center gap-2">
