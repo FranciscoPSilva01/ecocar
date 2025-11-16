@@ -6,6 +6,9 @@ import type {
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import type { Feature, Polygon } from "geojson";
+import shp from "shpjs";
+import { readFile } from "fs/promises";
+import { join } from "path";
 
 export interface IStorage {
   // CAR Properties
@@ -36,7 +39,192 @@ export class MemStorage implements IStorage {
     this.legalReserves = new Map();
     this.apps = new Map();
     this.municipalities = new Map();
-    this.initializeSampleData();
+  }
+
+  async initialize() {
+    try {
+      await this.loadRealData();
+      console.log("✓ Dados reais carregados com sucesso");
+    } catch (error) {
+      console.warn("⚠ Erro ao carregar dados reais, usando dados de exemplo:", error);
+      this.initializeSampleData();
+    }
+  }
+
+  private async loadRealData() {
+    // Load municipalities from shapefile
+    await this.loadMunicipalities();
+    
+    // Load CAR properties from shapefile
+    await this.loadProperties();
+    
+    // Load legal reserves from shapefile
+    await this.loadLegalReserves();
+    
+    console.log(`Carregados: ${this.properties.size} imóveis, ${this.legalReserves.size} RLs, ${this.municipalities.size} municípios`);
+  }
+
+  private async loadMunicipalities() {
+    try {
+      const buffer = await readFile(join(process.cwd(), "attached_assets/PI_Municipios_20241_1763274432245.zip"));
+      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const geojson = await shp(arrayBuffer);
+      
+      if (!geojson.features || geojson.features.length === 0) {
+        throw new Error("Nenhum município encontrado no shapefile");
+      }
+
+      // Group properties by municipality for counting
+      const municipalityNames = new Set<string>();
+      
+      geojson.features.forEach((feature: any) => {
+        const name = feature.properties?.NM_MUN || feature.properties?.NOME || feature.properties?.nome;
+        if (name) {
+          municipalityNames.add(name);
+          const municipality: Municipality = {
+            id: randomUUID(),
+            name: name,
+            state: "PI",
+            propertyCount: 0, // Will be updated when properties are loaded
+          };
+          this.municipalities.set(municipality.id, municipality);
+        }
+      });
+
+      console.log(`✓ ${this.municipalities.size} municípios carregados`);
+    } catch (error) {
+      console.error("Erro ao carregar municípios:", error);
+      throw error;
+    }
+  }
+
+  private async loadProperties() {
+    try {
+      const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1763274317619.zip"));
+      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const geojson = await shp(arrayBuffer);
+      
+      if (!geojson.features || geojson.features.length === 0) {
+        throw new Error("Nenhum imóvel encontrado no shapefile");
+      }
+
+      const municipalityCounts = new Map<string, number>();
+      
+      // Limit to first 5000 properties for performance (demo/development)
+      const MAX_PROPERTIES = 5000;
+      const features = geojson.features.slice(0, MAX_PROPERTIES);
+      console.log(`Carregando ${features.length} de ${geojson.features.length} imóveis (limitado para performance)`);
+
+      features.forEach((feature: any) => {
+        const props = feature.properties;
+        const carCode = props?.cod_imovel || props?.COD_IMOVEL || props?.codigo || `PI-${randomUUID().slice(0, 8)}`;
+        const municipality = props?.nom_munici || props?.NOM_MUNICI || props?.municipio || "Desconhecido";
+        const area = parseFloat(props?.area_ha || props?.AREA_HA || props?.area || 0);
+        const status = props?.situacao || props?.SITUACAO || "active";
+
+        let geometry: Feature<Polygon>;
+        if (feature.geometry.type === "Polygon") {
+          geometry = feature as Feature<Polygon>;
+        } else if (feature.geometry.type === "MultiPolygon") {
+          geometry = {
+            type: "Feature",
+            geometry: {
+              type: "Polygon",
+              coordinates: feature.geometry.coordinates[0],
+            },
+            properties: feature.properties || {},
+          };
+        } else {
+          return; // Skip non-polygon features
+        }
+
+        const property: CARProperty = {
+          id: randomUUID(),
+          carCode,
+          municipality,
+          state: "PI",
+          area,
+          status: status === "Ativo" || status === "ativo" ? "active" : status === "Cancelado" || status === "cancelado" ? "cancelled" : "pending",
+          geometry,
+        };
+
+        this.properties.set(property.id, property);
+        municipalityCounts.set(municipality, (municipalityCounts.get(municipality) || 0) + 1);
+      });
+
+      // Update municipality property counts
+      this.municipalities.forEach((mun) => {
+        const count = municipalityCounts.get(mun.name) || 0;
+        mun.propertyCount = count;
+      });
+
+      console.log(`✓ ${this.properties.size} imóveis carregados`);
+    } catch (error) {
+      console.error("Erro ao carregar imóveis:", error);
+      throw error;
+    }
+  }
+
+  private async loadLegalReserves() {
+    try {
+      const buffer = await readFile(join(process.cwd(), "attached_assets/RESERVA_LEGAL_1763274468632.zip"));
+      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const geojson = await shp(arrayBuffer);
+      
+      if (!geojson.features || geojson.features.length === 0) {
+        throw new Error("Nenhuma reserva legal encontrada no shapefile");
+      }
+
+      // Limit to first 5000 legal reserves for performance (demo/development)
+      const MAX_LEGAL_RESERVES = 5000;
+      const features = geojson.features.slice(0, MAX_LEGAL_RESERVES);
+      console.log(`Carregando ${features.length} de ${geojson.features.length} reservas legais (limitado para performance)`);
+
+      features.forEach((feature: any) => {
+        const props = feature.properties;
+        const area = parseFloat(props?.area_ha || props?.AREA_HA || props?.area || 0);
+        const carCode = props?.cod_imovel || props?.COD_IMOVEL || props?.codigo;
+
+        // Try to find matching property by CAR code
+        let propertyId = randomUUID();
+        if (carCode) {
+          const matchingProperty = Array.from(this.properties.values()).find(p => p.carCode === carCode);
+          if (matchingProperty) {
+            propertyId = matchingProperty.id;
+          }
+        }
+
+        let geometry: Feature<Polygon>;
+        if (feature.geometry.type === "Polygon") {
+          geometry = feature as Feature<Polygon>;
+        } else if (feature.geometry.type === "MultiPolygon") {
+          geometry = {
+            type: "Feature",
+            geometry: {
+              type: "Polygon",
+              coordinates: feature.geometry.coordinates[0],
+            },
+            properties: feature.properties || {},
+          };
+        } else {
+          return; // Skip non-polygon features
+        }
+
+        const rl: LegalReserve = {
+          id: randomUUID(),
+          propertyId,
+          area,
+          geometry,
+        };
+
+        this.legalReserves.set(rl.id, rl);
+      });
+
+      console.log(`✓ ${this.legalReserves.size} reservas legais carregadas`);
+    } catch (error) {
+      console.error("Erro ao carregar reservas legais:", error);
+      throw error;
+    }
   }
 
   private initializeSampleData() {
@@ -299,3 +487,8 @@ export class MemStorage implements IStorage {
 }
 
 export const storage = new MemStorage();
+
+// Initialize storage asynchronously
+export async function initializeStorage() {
+  await storage.initialize();
+}
