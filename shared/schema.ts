@@ -144,3 +144,9 @@ export type QueryMapBiomasByPropertyRequest = z.infer<typeof queryMapBiomasByPro
 export interface EnhancedCARQueryResult extends CARQueryResult {
   mapBiomasAlerts?: MapBiomasAlert[];
 }
+
+// MapBiomas API response types
+export interface MapBiomasAlertsResponse {
+  alerts: MapBiomasAlert[];
+  total: number;
+}
