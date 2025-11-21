@@ -44,11 +44,17 @@ Preferred communication style: Simple, everyday language.
 **Type Safety**: Full TypeScript stack with shared type definitions in `shared/schema.ts`
 
 **API Design**: RESTful endpoints organized by resource/operation
+
+*CAR Query Endpoints:*
 - `GET /api/municipalities` - List all municipalities
 - `POST /api/query/car-code` - Query by CAR property code
-- `POST /api/query/municipality` - Query by municipality name
+- `POST /api/query/municipality` - Query by municipality name (limited to 100 properties)
 - `POST /api/query/coordinates` - Query by point coordinates
 - `POST /api/analyze/polygon` - Upload polygon for intersection analysis
+
+*MapBiomas Alerts Endpoints:*
+- `POST /api/mapbiomas/alerts/municipality` - Get deforestation alerts by municipality
+- `POST /api/mapbiomas/alerts/coordinates` - Get deforestation alerts by coordinates (10km radius)
 
 **Request Validation**: Zod schemas enforcing type safety at runtime, shared between client and server
 
@@ -64,9 +70,20 @@ Preferred communication style: Simple, everyday language.
 - Hectare-based area reporting (conversion from square meters)
 
 **Data Storage Strategy**:
-- **Current**: In-memory storage (MemStorage class) with sample data for Piauí municipalities
+- **Current**: In-memory storage (MemStorage class) with real Shapefile data for Piauí state
+  - 5,000 properties loaded (from 326,387 total)
+  - 5,000 legal reserves loaded (from 279,138 total)
+  - 224 municipalities with spatial geometries
 - **Interface-based Design**: IStorage abstraction allows future database implementation without changing business logic
 - **Production Path**: PostgreSQL with PostGIS extension (drizzle.config.ts configured for PostgreSQL)
+
+**MapBiomas Integration** (server/mapbiomas.ts):
+- **GraphQL Client**: Authenticated client for MapBiomas Alerta API (https://plataforma.alerta.mapbiomas.org/api/v2/graphql)
+- **Token Caching**: 24-hour authentication token caching to minimize API calls
+- **Alert Queries**: Municipality-based and coordinate-based deforestation alert retrieval
+- **Territory Lookup**: Intelligent municipality name matching with normalization
+- **Error Handling**: Graceful degradation when alerts API is unavailable
+- **Credentials**: Managed via Replit Secrets (MAPBIOMAS_EMAIL, MAPBIOMAS_PASSWORD)
 
 ### Data Schema
 
@@ -87,9 +104,14 @@ Preferred communication style: Simple, everyday language.
 4. **Municipality**: Administrative boundaries
    - Fields: id, name, state, propertyCount
 
+5. **MapBiomasAlert**: Deforestation alerts from MapBiomas platform
+   - Fields: alertCode, detectionYear, detectionDate, areaHa, biomes, cities, sources, geometry, publishedAt
+   - Sources: SAD-CERRADO, DETER-CERRADO, PRODES-CERR, GLAD, etc.
+
 **Query Response Types**:
 - **CARQueryResult**: Contains arrays of properties, legal reserves, APPs
 - **PolygonAnalysisResult**: Includes intersection results, summary statistics (total affected properties, areas)
+- **MapBiomasAlertsResponse**: Contains alerts array and total count
 
 ### Development Environment
 
