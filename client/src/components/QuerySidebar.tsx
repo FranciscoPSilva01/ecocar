@@ -10,19 +10,20 @@ import { FileUploader } from "@/components/FileUploader";
 import { Search, MapPin, Map, Upload, Layers } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import type { QueryType, CARQueryResult, PolygonAnalysisResult, Municipality } from "@shared/schema";
+import type { QueryType, CARQueryResult, PolygonAnalysisResult, Municipality, MapBiomasAlert, MapBiomasAlertsResponse } from "@shared/schema";
 import logoUrl from "@assets/ecocar-logo.png";
 
 interface QuerySidebarProps {
   queryType: QueryType;
   onQueryTypeChange: (type: QueryType) => void;
-  onQueryResult: (result: CARQueryResult) => void;
+  onQueryResult: (result: CARQueryResult, alerts?: MapBiomasAlert[]) => void;
   onAnalysisResult: (result: PolygonAnalysisResult) => void;
   selectedLayers: {
     properties: boolean;
     legalReserves: boolean;
     apps: boolean;
     development: boolean;
+    alerts: boolean;
   };
   onLayersChange: (layers: any) => void;
 }
@@ -70,13 +71,26 @@ export function QuerySidebar({
   // Query by municipality
   const municipalityQuery = useMutation({
     mutationFn: async () => {
-      return apiRequest<CARQueryResult>("POST", "/api/query/municipality", { municipality: selectedMunicipality });
+      const carResult = await apiRequest<CARQueryResult>("POST", "/api/query/municipality", { municipality: selectedMunicipality });
+      
+      try {
+        const alertsResult = await apiRequest<MapBiomasAlertsResponse>("POST", "/api/mapbiomas/alerts/municipality", { 
+          municipality: selectedMunicipality,
+          state: "PI",
+          startYear: 2019,
+          endYear: 2024
+        });
+        return { carResult, alerts: alertsResult.alerts };
+      } catch (error) {
+        console.warn("MapBiomas alerts fetch failed, continuing with CAR data only", error);
+        return { carResult, alerts: [] };
+      }
     },
-    onSuccess: (data) => {
-      onQueryResult(data);
+    onSuccess: ({ carResult, alerts }) => {
+      onQueryResult(carResult, alerts);
       toast({
         title: "Consulta realizada",
-        description: `${data.properties.length} imóvel(is) encontrado(s)`,
+        description: `${carResult.properties.length} imóvel(is) e ${alerts.length} alerta(s) encontrado(s)`,
       });
     },
     onError: () => {
@@ -91,18 +105,33 @@ export function QuerySidebar({
   // Query by coordinates
   const coordinatesQuery = useMutation({
     mutationFn: async () => {
-      return apiRequest<CARQueryResult>("POST", "/api/query/coordinates", {
-        latitude: parseFloat(latitude),
-        longitude: parseFloat(longitude),
+      const lat = parseFloat(latitude);
+      const lng = parseFloat(longitude);
+      
+      const carResult = await apiRequest<CARQueryResult>("POST", "/api/query/coordinates", {
+        latitude: lat,
+        longitude: lng,
       });
+      
+      try {
+        const alertsResult = await apiRequest<MapBiomasAlertsResponse>("POST", "/api/mapbiomas/alerts/coordinates", { 
+          latitude: lat,
+          longitude: lng,
+          radiusKm: 10
+        });
+        return { carResult, alerts: alertsResult.alerts };
+      } catch (error) {
+        console.warn("MapBiomas alerts fetch failed for coordinates, continuing with CAR data only", error);
+        return { carResult, alerts: [] };
+      }
     },
-    onSuccess: (data) => {
-      onQueryResult(data);
+    onSuccess: ({ carResult, alerts }) => {
+      onQueryResult(carResult, alerts);
       toast({
         title: "Consulta realizada",
-        description: data.properties.length > 0 
-          ? `Imóvel encontrado nas coordenadas especificadas` 
-          : "Nenhum imóvel encontrado neste ponto",
+        description: carResult.properties.length > 0 
+          ? `Imóvel encontrado + ${alerts.length} alerta(s) na região` 
+          : `Nenhum imóvel encontrado. ${alerts.length} alerta(s) na região`,
       });
     },
     onError: () => {

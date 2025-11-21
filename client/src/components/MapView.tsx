@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, GeoJSON, useMap, LayersControl, Popup } from "
 import type { Map as LeafletMap } from "leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { CARQueryResult, PolygonAnalysisResult } from "@shared/schema";
+import type { CARQueryResult, PolygonAnalysisResult, MapBiomasAlert } from "@shared/schema";
 
 const { BaseLayer } = LayersControl;
 
@@ -20,11 +20,13 @@ interface MapViewProps {
   zoom: number;
   queryResult: CARQueryResult | null;
   analysisResult: PolygonAnalysisResult | null;
+  mapBiomasAlerts: MapBiomasAlert[];
   selectedLayers: {
     properties: boolean;
     legalReserves: boolean;
     apps: boolean;
     development: boolean;
+    alerts: boolean;
   };
   onMapClick: (lat: number, lng: number) => void;
 }
@@ -44,6 +46,7 @@ export function MapView({
   zoom,
   queryResult,
   analysisResult,
+  mapBiomasAlerts,
   selectedLayers,
   onMapClick,
 }: MapViewProps) {
@@ -76,6 +79,13 @@ export function MapView({
     fillColor: "#ef4444",
     fillOpacity: 0.1,
     dashArray: "10, 5",
+  };
+
+  const alertStyle = {
+    color: "#dc2626",
+    weight: 2,
+    fillColor: "#ef4444",
+    fillOpacity: 0.4,
   };
 
   return (
@@ -211,6 +221,29 @@ export function MapView({
             </Popup>
           </GeoJSON>
         ))}
+
+        {/* MapBiomas Deforestation Alerts */}
+        {selectedLayers.alerts && mapBiomasAlerts && mapBiomasAlerts
+          .filter(alert => alert.geometry)
+          .map((alert) => (
+          <GeoJSON
+            key={alert.alertCode}
+            data={alert.geometry!}
+            style={alertStyle}
+          >
+            <Popup>
+              <div className="p-2" data-testid={`alert-popup-${alert.alertCode}`}>
+                <p className="font-medium text-red-600">Alerta de Desmatamento</p>
+                <p className="text-sm text-muted-foreground mt-1">Código: {alert.alertCode}</p>
+                <p className="text-sm text-muted-foreground">Detecção: {new Date(alert.detectionDate).toLocaleDateString('pt-BR')}</p>
+                <p className="text-sm text-muted-foreground">Área: {alert.areaHa.toFixed(2)} ha</p>
+                <p className="text-sm text-muted-foreground">
+                  Fontes: {alert.sources.map(s => s.name).join(', ')}
+                </p>
+              </div>
+            </Popup>
+          </GeoJSON>
+        ))}
       </MapContainer>
 
       {/* Layer Control Legend */}
@@ -229,6 +262,12 @@ export function MapView({
             <div className="w-4 h-4 border-2 border-[#0284c7] bg-[#0ea5e9]/30 rounded-sm"></div>
             <span>APP</span>
           </div>
+          {mapBiomasAlerts && mapBiomasAlerts.length > 0 && (
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 border-2 border-[#dc2626] bg-[#ef4444]/40 rounded-sm"></div>
+              <span>Alertas Desmatamento</span>
+            </div>
+          )}
           {analysisResult && (
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 border-2 border-[#dc2626] bg-[#ef4444]/10 rounded-sm" style={{ borderStyle: "dashed" }}></div>

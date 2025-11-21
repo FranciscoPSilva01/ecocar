@@ -2,24 +2,27 @@ import { useState } from "react";
 import { MapView } from "@/components/MapView";
 import { QuerySidebar } from "@/components/QuerySidebar";
 import { ResultsPanel } from "@/components/ResultsPanel";
-import type { CARQueryResult, PolygonAnalysisResult, QueryType } from "@shared/schema";
+import type { CARQueryResult, PolygonAnalysisResult, QueryType, MapBiomasAlert } from "@shared/schema";
 
 export default function Home() {
   const [queryType, setQueryType] = useState<QueryType>("carCode");
   const [queryResult, setQueryResult] = useState<CARQueryResult | null>(null);
   const [analysisResult, setAnalysisResult] = useState<PolygonAnalysisResult | null>(null);
+  const [mapBiomasAlerts, setMapBiomasAlerts] = useState<MapBiomasAlert[]>([]);
   const [selectedLayers, setSelectedLayers] = useState({
     properties: true,
     legalReserves: true,
     apps: true,
     development: true,
+    alerts: true,
   });
   const [mapCenter, setMapCenter] = useState<[number, number]>([-5.0892, -42.8016]); // Teresina, PI
   const [mapZoom, setMapZoom] = useState(12);
 
-  const handleQueryResult = (result: CARQueryResult) => {
+  const handleQueryResult = (result: CARQueryResult, alerts?: MapBiomasAlert[]) => {
     setQueryResult(result);
     setAnalysisResult(null);
+    setMapBiomasAlerts(alerts || []);
     
     // Center map on first property if available
     try {
@@ -38,6 +41,7 @@ export default function Home() {
   const handleAnalysisResult = (result: PolygonAnalysisResult) => {
     setAnalysisResult(result);
     setQueryResult(null);
+    setMapBiomasAlerts([]);
   };
 
   const handleMapClick = (lat: number, lng: number) => {
@@ -68,6 +72,7 @@ export default function Home() {
             zoom={mapZoom}
             queryResult={queryResult}
             analysisResult={analysisResult}
+            mapBiomasAlerts={mapBiomasAlerts}
             selectedLayers={selectedLayers}
             onMapClick={handleMapClick}
           />
@@ -78,9 +83,11 @@ export default function Home() {
           <ResultsPanel
             queryResult={queryResult}
             analysisResult={analysisResult}
+            mapBiomasAlerts={mapBiomasAlerts}
             onClose={() => {
               setQueryResult(null);
               setAnalysisResult(null);
+              setMapBiomasAlerts([]);
             }}
           />
         )}
