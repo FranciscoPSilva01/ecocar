@@ -98,3 +98,49 @@ export const fileUploadSchema = z.object({
   fileUrl: z.string(),
 });
 export type FileUploadData = z.infer<typeof fileUploadSchema>;
+
+// MapBiomas Alerta - Deforestation alerts
+export interface MapBiomasBiome {
+  name: string;
+}
+
+export interface MapBiomasCity {
+  name: string;
+  state?: string;
+}
+
+export interface MapBiomasSource {
+  name: string;
+  description?: string;
+}
+
+export interface MapBiomasAlert {
+  alertCode: string;
+  detectionYear: number;
+  detectionDate: string;
+  areaHa: number;
+  biomes: MapBiomasBiome[];
+  cities: MapBiomasCity[];
+  sources: MapBiomasSource[];
+  geometry?: Feature<Polygon>;
+  publishedAt?: string;
+}
+
+// MapBiomas query schemas
+export const queryMapBiomasByMunicipalitySchema = z.object({
+  municipality: z.string().min(1, "Municipality is required"),
+  state: z.string().optional(),
+  startYear: z.number().optional(),
+  endYear: z.number().optional(),
+});
+export type QueryMapBiomasByMunicipalityRequest = z.infer<typeof queryMapBiomasByMunicipalitySchema>;
+
+export const queryMapBiomasByPropertySchema = z.object({
+  carCode: z.string().min(1, "CAR code is required"),
+});
+export type QueryMapBiomasByPropertyRequest = z.infer<typeof queryMapBiomasByPropertySchema>;
+
+// Enhanced query results with MapBiomas alerts
+export interface EnhancedCARQueryResult extends CARQueryResult {
+  mapBiomasAlerts?: MapBiomasAlert[];
+}

@@ -13,12 +13,15 @@ import type {
   QueryByCarCodeRequest,
   QueryByMunicipalityRequest,
   QueryByCoordinatesRequest,
+  EnhancedCARQueryResult,
 } from "@shared/schema";
 import {
   queryByCarCodeSchema,
   queryByMunicipalitySchema,
   queryByCoordinatesSchema,
+  queryMapBiomasByMunicipalitySchema,
 } from "@shared/schema";
+import { getMapBiomasClient } from "./mapbiomas";
 import shp from "shpjs";
 import JSZip from "jszip";
 import type { Feature, Polygon } from "geojson";
@@ -301,6 +304,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error analyzing polygon:", error);
       res.status(500).json({ error: "Failed to analyze polygon" });
+    }
+  });
+
+  // MapBiomas Alerta - Get alerts by municipality
+  app.post("/api/mapbiomas/alerts/municipality", async (req, res) => {
+    try {
+      const validation = queryMapBiomasByMunicipalitySchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid request", details: validation.error });
+      }
+      
+      const { municipality, state, startYear, endYear } = validation.data;
+      
+      const mapBiomasClient = getMapBiomasClient();
+      if (!mapBiomasClient) {
+        return res.status(503).json({ 
+          error: "MapBiomas service not available",
+          message: "MapBiomas credentials not configured"
+        });
+      }
+
+      const alerts = await mapBiomasClient.getAlertsByMunicipality(
+        municipality,
+        state || "PI",
+        startYear,
+        endYear
+      );
+
+      res.json({ alerts, total: alerts.length });
+    } catch (error) {
+      console.error("Error fetching MapBiomas alerts:", error);
+      res.status(500).json({ error: "Failed to fetch MapBiomas alerts" });
+    }
+  });
+
+  // MapBiomas Alerta - Get alerts by coordinates
+  app.post("/api/mapbiomas/alerts/coordinates", async (req, res) => {
+    try {
+      const validation = queryByCoordinatesSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid request", details: validation.error });
+      }
+      
+      const { latitude, longitude } = validation.data;
+      const radiusKm = req.body.radiusKm || 10;
+      
+      const mapBiomasClient = getMapBiomasClient();
+      if (!mapBiomasClient) {
+        return res.status(503).json({ 
+          error: "MapBiomas service not available",
+          message: "MapBiomas credentials not configured"
+        });
+      }
+
+      const alerts = await mapBiomasClient.getAlertsByCoordinates(
+        latitude,
+        longitude,
+        radiusKm
+      );
+
+      res.json({ alerts, total: alerts.length });
+    } catch (error) {
+      console.error("Error fetching MapBiomas alerts by coordinates:", error);
+      res.status(500).json({ error: "Failed to fetch MapBiomas alerts" });
     }
   });
 
