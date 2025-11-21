@@ -21,6 +21,8 @@ interface AlertsResponse {
       areaHa: number;
       sources: string[];
       publishedAt?: string;
+      geometryWkt?: string;
+      bbox?: string;
     }>;
     metadata: {
       totalCount: number;
@@ -143,7 +145,7 @@ export class MapBiomasClient {
       return [];
     }
 
-    // Step 2: Query alerts for this municipality (simplified - basic fields only)
+    // Step 2: Query alerts for this municipality with geometry
     const query = `
       query GetAlerts(
         $territoryIds: [Int!]!
@@ -165,10 +167,11 @@ export class MapBiomasClient {
             areaHa
             sources
             publishedAt
+            geometryWkt
+            bbox
           }
           metadata {
             totalCount
-            currentPage
           }
         }
       }
@@ -194,15 +197,41 @@ export class MapBiomasClient {
         // Extract year from detectedAt date string (format: YYYY-MM-DD)
         const year = parseInt(alert.detectedAt.substring(0, 4));
 
+        // Convert WKT or bbox to GeoJSON
+        let geometry: any = undefined;
+        if (alert.geometryWkt) {
+          geometry = this.wktToGeoJSON(alert.geometryWkt);
+        } else if (alert.bbox) {
+          // Parse bbox string format: "-42.801597,-5.089217,-42.701597,-4.989217"
+          const coords = alert.bbox.split(',').map(parseFloat);
+          if (coords.length === 4) {
+            const [minLng, minLat, maxLng, maxLat] = coords;
+            geometry = {
+              type: "Feature",
+              geometry: {
+                type: "Polygon",
+                coordinates: [[
+                  [minLng, minLat],
+                  [maxLng, minLat],
+                  [maxLng, maxLat],
+                  [minLng, maxLat],
+                  [minLng, minLat]
+                ]]
+              },
+              properties: {}
+            };
+          }
+        }
+
         return {
           alertCode: alert.alertCode.toString(),
           detectionYear: year,
           detectionDate: alert.detectedAt,
           areaHa: alert.areaHa,
-          biomes: [], // Will be populated when we add more fields to the query
-          cities: [], // Will be populated when we add more fields to the query
+          biomes: [],
+          cities: [],
           sources: alert.sources.map((s: string) => ({ name: s })),
-          geometry: undefined, // Will be populated when we add geometry field to the query
+          geometry,
           publishedAt: alert.publishedAt,
         };
       });
@@ -276,6 +305,8 @@ export class MapBiomasClient {
             areaHa
             sources
             publishedAt
+            geometryWkt
+            bbox
           }
           metadata {
             totalCount
@@ -306,6 +337,32 @@ export class MapBiomasClient {
       return data.alerts.collection.map(alert => {
         const year = parseInt(alert.detectedAt.substring(0, 4));
 
+        // Convert WKT or bbox to GeoJSON
+        let geometry: any = undefined;
+        if (alert.geometryWkt) {
+          geometry = this.wktToGeoJSON(alert.geometryWkt);
+        } else if (alert.bbox) {
+          // Parse bbox string format: "-42.801597,-5.089217,-42.701597,-4.989217"
+          const coords = alert.bbox.split(',').map(parseFloat);
+          if (coords.length === 4) {
+            const [minLng, minLat, maxLng, maxLat] = coords;
+            geometry = {
+              type: "Feature",
+              geometry: {
+                type: "Polygon",
+                coordinates: [[
+                  [minLng, minLat],
+                  [maxLng, minLat],
+                  [maxLng, maxLat],
+                  [minLng, maxLat],
+                  [minLng, minLat]
+                ]]
+              },
+              properties: {}
+            };
+          }
+        }
+
         return {
           alertCode: alert.alertCode.toString(),
           detectionYear: year,
@@ -314,7 +371,7 @@ export class MapBiomasClient {
           biomes: [],
           cities: [],
           sources: alert.sources.map((s: string) => ({ name: s })),
-          geometry: undefined,
+          geometry,
           publishedAt: alert.publishedAt,
         };
       });
@@ -324,9 +381,39 @@ export class MapBiomasClient {
     }
   }
 
-  // Remove WKT conversion method since we're not using it anymore
+  // Convert WKT to GeoJSON Feature
   private wktToGeoJSON(wkt: string): any {
-    return null; // Simplified - will be re-implemented when we add geometry field
+    try {
+      // Simple WKT POLYGON parser
+      // Format: "POLYGON((lng1 lat1, lng2 lat2, ...))"
+      if (!wkt || !wkt.startsWith('POLYGON') && !wkt.startsWith('MULTIPOLYGON')) {
+        return undefined;
+      }
+
+      // Extract coordinates from WKT
+      const coordsMatch = wkt.match(/\(\((.*?)\)\)/);
+      if (!coordsMatch) return undefined;
+
+      const coordsStr = coordsMatch[1];
+      const coordinates = coordsStr.split(',').map(pair => {
+        const [lng, lat] = pair.trim().split(' ').map(parseFloat);
+        return [lng, lat];
+      });
+
+      if (coordinates.length === 0) return undefined;
+
+      return {
+        type: "Feature",
+        geometry: {
+          type: "Polygon",
+          coordinates: [coordinates]
+        },
+        properties: {}
+      };
+    } catch (error) {
+      console.error("Error converting WKT to GeoJSON:", error);
+      return undefined;
+    }
   }
 }
 
