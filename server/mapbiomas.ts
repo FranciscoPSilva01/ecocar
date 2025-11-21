@@ -15,23 +15,22 @@ interface SignInResponse {
 
 interface AlertsResponse {
   alerts: {
-    items: Array<{
+    collection: Array<{
       alertCode: number;
-      detectionYear: number;
       detectedAt: string;
       areaHa: number;
-      crossedBiomesList: any;
-      crossedCitiesList: any;
       sources: string[];
-      geometryWkt?: string;
       publishedAt?: string;
     }>;
-    total: number;
+    metadata: {
+      totalCount: number;
+      currentPage: number;
+    };
   };
 }
 
 interface TerritoryOption {
-  id: number;
+  code: number;
   name: string;
 }
 
@@ -144,7 +143,7 @@ export class MapBiomasClient {
       return [];
     }
 
-    // Step 2: Query alerts for this municipality
+    // Step 2: Query alerts for this municipality (simplified - basic fields only)
     const query = `
       query GetAlerts(
         $territoryIds: [Int!]!
@@ -160,18 +159,17 @@ export class MapBiomasClient {
           endDate: $endDate
           limit: $limit
         ) {
-          items {
+          collection {
             alertCode
-            detectionYear
             detectedAt
             areaHa
-            crossedBiomesList
-            crossedCitiesList
             sources
-            geometryWkt
             publishedAt
           }
-          total
+          metadata {
+            totalCount
+            currentPage
+          }
         }
       }
     `;
@@ -190,37 +188,21 @@ export class MapBiomasClient {
     try {
       const data = await this.graphqlRequest<AlertsResponse>(query, variables);
       
-      console.log(`MapBiomas: ${data.alerts.total} alertas encontrados para ${municipalityName}`);
+      console.log(`MapBiomas: ${data.alerts.metadata.totalCount} alertas encontrados para ${municipalityName}`);
       
-      return data.alerts.items.map(alert => {
-        // Parse biomes and cities from JSON lists
-        let biomes: any[] = [];
-        let cities: any[] = [];
-        
-        try {
-          if (alert.crossedBiomesList) {
-            biomes = typeof alert.crossedBiomesList === 'string' 
-              ? JSON.parse(alert.crossedBiomesList) 
-              : alert.crossedBiomesList;
-          }
-          if (alert.crossedCitiesList) {
-            cities = typeof alert.crossedCitiesList === 'string'
-              ? JSON.parse(alert.crossedCitiesList)
-              : alert.crossedCitiesList;
-          }
-        } catch (e) {
-          console.warn("Error parsing MapBiomas lists:", e);
-        }
+      return data.alerts.collection.map(alert => {
+        // Extract year from detectedAt date string (format: YYYY-MM-DD)
+        const year = parseInt(alert.detectedAt.substring(0, 4));
 
         return {
           alertCode: alert.alertCode.toString(),
-          detectionYear: alert.detectionYear,
+          detectionYear: year,
           detectionDate: alert.detectedAt,
           areaHa: alert.areaHa,
-          biomes: biomes.map((b: any) => ({ name: b.name || b })),
-          cities: cities.map((c: any) => ({ name: c.name || c })),
+          biomes: [], // Will be populated when we add more fields to the query
+          cities: [], // Will be populated when we add more fields to the query
           sources: alert.sources.map((s: string) => ({ name: s })),
-          geometry: alert.geometryWkt ? this.wktToGeoJSON(alert.geometryWkt) : undefined,
+          geometry: undefined, // Will be populated when we add geometry field to the query
           publishedAt: alert.publishedAt,
         };
       });
@@ -237,7 +219,7 @@ export class MapBiomasClient {
           category
           categoryName
           territories {
-            id
+            code
             name
           }
         }
@@ -262,42 +244,14 @@ export class MapBiomasClient {
       });
 
       if (municipality) {
-        console.log(`Found municipality: ${municipality.name} (ID: ${municipality.id})`);
-        return municipality.id;
+        console.log(`Found municipality: ${municipality.name} (ID: ${municipality.code})`);
+        return municipality.code;
       }
 
       console.warn(`Municipality ${municipalityName} not found`);
       return null;
     } catch (error) {
       console.error("Error fetching territory options:", error);
-      return null;
-    }
-  }
-
-  private wktToGeoJSON(wkt: string): any {
-    // Simple WKT to GeoJSON conversion for POLYGON
-    // WKT format: POLYGON((lon lat, lon lat, ...))
-    if (!wkt.startsWith("POLYGON")) {
-      return null;
-    }
-
-    try {
-      const coordsStr = wkt.replace(/POLYGON\(\(/, "").replace(/\)\)/, "");
-      const pairs = coordsStr.split(",").map(pair => {
-        const [lon, lat] = pair.trim().split(" ").map(Number);
-        return [lon, lat];
-      });
-
-      return {
-        type: "Feature",
-        geometry: {
-          type: "Polygon",
-          coordinates: [pairs],
-        },
-        properties: {},
-      };
-    } catch (error) {
-      console.warn("Error parsing WKT:", error);
       return null;
     }
   }
@@ -316,18 +270,16 @@ export class MapBiomasClient {
           boundingBox: $boundingBox
           limit: $limit
         ) {
-          items {
+          collection {
             alertCode
-            detectionYear
             detectedAt
             areaHa
-            crossedBiomesList
-            crossedCitiesList
             sources
-            geometryWkt
             publishedAt
           }
-          total
+          metadata {
+            totalCount
+          }
         }
       }
     `;
@@ -349,36 +301,20 @@ export class MapBiomasClient {
     try {
       const data = await this.graphqlRequest<AlertsResponse>(query, variables);
       
-      console.log(`MapBiomas: ${data.alerts.total} alertas encontrados em ${radiusKm}km do ponto`);
+      console.log(`MapBiomas: ${data.alerts.metadata.totalCount} alertas encontrados em ${radiusKm}km do ponto`);
       
-      return data.alerts.items.map(alert => {
-        let biomes: any[] = [];
-        let cities: any[] = [];
-        
-        try {
-          if (alert.crossedBiomesList) {
-            biomes = typeof alert.crossedBiomesList === 'string' 
-              ? JSON.parse(alert.crossedBiomesList) 
-              : alert.crossedBiomesList;
-          }
-          if (alert.crossedCitiesList) {
-            cities = typeof alert.crossedCitiesList === 'string'
-              ? JSON.parse(alert.crossedCitiesList)
-              : alert.crossedCitiesList;
-          }
-        } catch (e) {
-          console.warn("Error parsing MapBiomas lists:", e);
-        }
+      return data.alerts.collection.map(alert => {
+        const year = parseInt(alert.detectedAt.substring(0, 4));
 
         return {
           alertCode: alert.alertCode.toString(),
-          detectionYear: alert.detectionYear,
+          detectionYear: year,
           detectionDate: alert.detectedAt,
           areaHa: alert.areaHa,
-          biomes: biomes.map((b: any) => ({ name: b.name || b })),
-          cities: cities.map((c: any) => ({ name: c.name || c })),
+          biomes: [],
+          cities: [],
           sources: alert.sources.map((s: string) => ({ name: s })),
-          geometry: alert.geometryWkt ? this.wktToGeoJSON(alert.geometryWkt) : undefined,
+          geometry: undefined,
           publishedAt: alert.publishedAt,
         };
       });
@@ -386,6 +322,11 @@ export class MapBiomasClient {
       console.error(`Error fetching MapBiomas alerts by coordinates:`, error);
       return [];
     }
+  }
+
+  // Remove WKT conversion method since we're not using it anymore
+  private wktToGeoJSON(wkt: string): any {
+    return null; // Simplified - will be re-implemented when we add geometry field
   }
 }
 
