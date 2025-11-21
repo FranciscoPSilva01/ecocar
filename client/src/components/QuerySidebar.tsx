@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { FileUploader } from "@/components/FileUploader";
-import { Search, MapPin, Map, Upload, Layers } from "lucide-react";
+import { Search, MapPin, Map, Upload, Layers, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import type { QueryType, CARQueryResult, PolygonAnalysisResult, Municipality, MapBiomasAlert, MapBiomasAlertsResponse } from "@shared/schema";
@@ -41,6 +41,11 @@ export function QuerySidebar({
   const [selectedMunicipality, setSelectedMunicipality] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
+  
+  // MapBiomas filter states
+  const [startYear, setStartYear] = useState("2019");
+  const [endYear, setEndYear] = useState("2024");
+  const [radiusKm, setRadiusKm] = useState("10");
 
   // Fetch municipalities
   const { data: municipalities = [] } = useQuery<Municipality[]>({
@@ -77,8 +82,8 @@ export function QuerySidebar({
         const alertsResult = await apiRequest<MapBiomasAlertsResponse>("POST", "/api/mapbiomas/alerts/municipality", { 
           municipality: selectedMunicipality,
           state: "PI",
-          startYear: 2019,
-          endYear: 2024
+          startYear: parseInt(startYear),
+          endYear: parseInt(endYear)
         });
         return { carResult, alerts: alertsResult.alerts };
       } catch (error) {
@@ -117,7 +122,7 @@ export function QuerySidebar({
         const alertsResult = await apiRequest<MapBiomasAlertsResponse>("POST", "/api/mapbiomas/alerts/coordinates", { 
           latitude: lat,
           longitude: lng,
-          radiusKm: 10
+          radiusKm: parseFloat(radiusKm)
         });
         return { carResult, alerts: alertsResult.alerts };
       } catch (error) {
@@ -210,6 +215,73 @@ export function QuerySidebar({
             </SelectContent>
           </Select>
         </div>
+
+        <Separator />
+
+        {/* MapBiomas Filters - Only show for municipality and coordinates queries */}
+        {(queryType === "municipality" || queryType === "coordinates") && (
+          <Card>
+            <CardHeader className="p-4 pb-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-destructive" />
+                <CardTitle className="text-sm">Filtros MapBiomas</CardTitle>
+              </div>
+              <CardDescription className="text-xs">
+                Configure a busca de alertas de desmatamento
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 pt-0 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="start-year" className="text-xs">Ano Inicial</Label>
+                  <Input
+                    id="start-year"
+                    data-testid="input-start-year"
+                    type="number"
+                    min="2008"
+                    max="2024"
+                    value={startYear}
+                    onChange={(e) => setStartYear(e.target.value)}
+                    className="h-8 text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="end-year" className="text-xs">Ano Final</Label>
+                  <Input
+                    id="end-year"
+                    data-testid="input-end-year"
+                    type="number"
+                    min="2008"
+                    max="2024"
+                    value={endYear}
+                    onChange={(e) => setEndYear(e.target.value)}
+                    className="h-8 text-sm"
+                  />
+                </div>
+              </div>
+              
+              {queryType === "coordinates" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="radius-km" className="text-xs">Raio de Busca (km)</Label>
+                  <Input
+                    id="radius-km"
+                    data-testid="input-radius-km"
+                    type="number"
+                    min="1"
+                    max="50"
+                    step="0.1"
+                    value={radiusKm}
+                    onChange={(e) => setRadiusKm(e.target.value)}
+                    className="h-8 text-sm"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Distância ao redor do ponto
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <Separator />
 
@@ -343,6 +415,17 @@ export function QuerySidebar({
                 data-testid="checkbox-layer-app"
               />
               <span>APP</span>
+            </label>
+            
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                checked={selectedLayers.alerts}
+                onChange={(e) => onLayersChange({ ...selectedLayers, alerts: e.target.checked })}
+                className="rounded border-input"
+                data-testid="checkbox-layer-alerts"
+              />
+              <span className="text-destructive">Alertas Desmatamento</span>
             </label>
             
             {selectedLayers.development && (
