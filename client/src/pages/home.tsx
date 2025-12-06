@@ -42,6 +42,27 @@ export default function Home() {
     setAnalysisResult(result);
     setQueryResult(null);
     setMapBiomasAlerts([]);
+    
+    // Center map on development polygon
+    try {
+      if (result.developmentPolygon?.geometry?.coordinates?.length > 0) {
+        const coords = result.developmentPolygon.geometry.coordinates[0];
+        if (coords && coords.length > 0) {
+          // Calculate centroid of polygon
+          let sumLng = 0, sumLat = 0;
+          for (const [lng, lat] of coords) {
+            sumLng += lng;
+            sumLat += lat;
+          }
+          const centerLat = sumLat / coords.length;
+          const centerLng = sumLng / coords.length;
+          setMapCenter([centerLat, centerLng]);
+          setMapZoom(13);
+        }
+      }
+    } catch (error) {
+      console.warn("Error centering map on analysis result:", error);
+    }
   };
 
   const handleMapClick = (lat: number, lng: number) => {

@@ -193,6 +193,7 @@ export function MapView({
         {/* Development Polygon - User uploaded polygon */}
         {analysisResult && selectedLayers.development && (
           <GeoJSON
+            key={`dev-${JSON.stringify(analysisResult.developmentPolygon.geometry.coordinates[0][0])}`}
             data={analysisResult.developmentPolygon}
             style={developmentStyle}
           >
