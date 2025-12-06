@@ -16,6 +16,7 @@ export interface IStorage {
   getAllProperties(): Promise<CARProperty[]>;
   getPropertyByCarCode(carCode: string): Promise<CARProperty | undefined>;
   getPropertiesByMunicipality(municipality: string): Promise<CARProperty[]>;
+  getPropertiesIntersectingPolygon(polygon: Feature<Polygon>): Promise<CARProperty[]>;
   
   // Legal Reserves
   getLegalReservesByPropertyId(propertyId: string): Promise<LegalReserve[]>;
@@ -597,6 +598,114 @@ export class MemStorage implements IStorage {
     return Array.from(this.properties.values()).filter(
       (p) => p.municipality.toLowerCase() === municipality.toLowerCase()
     );
+  }
+
+  async getPropertiesIntersectingPolygon(polygon: Feature<Polygon>): Promise<CARProperty[]> {
+    const results: CARProperty[] = [];
+    
+    // First, check properties in memory
+    const memoryProperties = Array.from(this.properties.values());
+    const devPoly = turf.polygon(polygon.geometry.coordinates);
+    
+    for (const property of memoryProperties) {
+      try {
+        const propPoly = turf.polygon(property.geometry.geometry.coordinates);
+        const fc = turf.featureCollection([devPoly, propPoly]);
+        const intersection = turf.intersect(fc);
+        if (intersection) {
+          results.push(property);
+        }
+      } catch (e) {
+        // Skip invalid geometries
+      }
+    }
+    
+    // If no results in memory, search the full shapefile
+    if (results.length === 0) {
+      console.log("Nenhum imóvel encontrado na memória. Buscando no shapefile completo...");
+      try {
+        const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1763274317619.zip"));
+        const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+        const geojson = await shp(arrayBuffer);
+        
+        if (!geojson.features || geojson.features.length === 0) {
+          return results;
+        }
+
+        console.log(`Analisando ${geojson.features.length} imóveis do shapefile...`);
+        let checked = 0;
+        
+        for (const feature of geojson.features) {
+          try {
+            checked++;
+            if (checked % 50000 === 0) {
+              console.log(`  Analisados ${checked}/${geojson.features.length} imóveis...`);
+            }
+            
+            if (feature.geometry.type !== "Polygon" && feature.geometry.type !== "MultiPolygon") {
+              continue;
+            }
+            
+            let propPoly;
+            if (feature.geometry.type === "MultiPolygon") {
+              propPoly = turf.polygon(feature.geometry.coordinates[0]);
+            } else {
+              propPoly = turf.polygon(feature.geometry.coordinates);
+            }
+            
+            const fc = turf.featureCollection([devPoly, propPoly]);
+            const intersection = turf.intersect(fc);
+            
+            if (intersection) {
+              const props = feature.properties;
+              const carCode = props?.cod_imovel || props?.COD_IMOVEL || "";
+              const municipality = props?.municipio || props?.MUNICIPIO || props?.nom_munic || "Desconhecido";
+              const area = parseFloat(props?.num_area || props?.AREA_HA || props?.area || 0);
+              const statusMap: Record<string, "active" | "pending" | "cancelled"> = {
+                "AT": "active",
+                "PE": "pending",
+                "CA": "cancelled"
+              };
+              const status = statusMap[props?.ind_status] || "pending";
+              
+              const geometry: Feature<Polygon> = feature.geometry.type === "MultiPolygon" 
+                ? {
+                    type: "Feature",
+                    geometry: {
+                      type: "Polygon",
+                      coordinates: feature.geometry.coordinates[0],
+                    },
+                    properties: props,
+                  }
+                : (feature as Feature<Polygon>);
+              
+              const property: CARProperty = {
+                id: randomUUID(),
+                carCode,
+                municipality,
+                state: "PI",
+                area,
+                status,
+                geometry,
+              };
+              
+              // Add to memory for future queries
+              this.properties.set(property.id, property);
+              results.push(property);
+              console.log(`✓ Imóvel "${carCode}" encontrado (${municipality}, ${area.toFixed(2)} ha)`);
+            }
+          } catch (e) {
+            // Skip features with invalid geometry
+          }
+        }
+        
+        console.log(`✓ Busca completa: ${results.length} imóveis encontrados`);
+      } catch (error) {
+        console.error("Erro ao buscar no shapefile:", error);
+      }
+    }
+    
+    return results;
   }
 
   async getLegalReservesByPropertyId(propertyId: string): Promise<LegalReserve[]> {

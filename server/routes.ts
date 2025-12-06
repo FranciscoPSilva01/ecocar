@@ -309,29 +309,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // Helper function to convert 3D coordinates to 2D (remove altitude)
+      const to2DCoords = (coords: any[]): number[][] => {
+        return coords.map(ring => 
+          Array.isArray(ring[0]) 
+            ? ring.map((coord: any) => [coord[0], coord[1]]) // ring of coordinates
+            : [ring[0], ring[1]] // single coordinate
+        );
+      };
+
       // Convert to Polygon feature (handle MultiPolygon by using first polygon)
       let developmentPolygon: Feature<Polygon>;
       if (geometryType === "MultiPolygon") {
+        const coords2D = parsedFeature.geometry.coordinates[0].map((ring: any[]) =>
+          ring.map((coord: any) => [coord[0], coord[1]])
+        );
         developmentPolygon = {
           type: "Feature",
           geometry: {
             type: "Polygon",
-            coordinates: parsedFeature.geometry.coordinates[0],
+            coordinates: coords2D,
           },
           properties: parsedFeature.properties || {},
         };
       } else {
-        developmentPolygon = parsedFeature as Feature<Polygon>;
+        // Convert 3D coordinates to 2D for Polygon
+        const coords2D = parsedFeature.geometry.coordinates.map((ring: any[]) =>
+          ring.map((coord: any) => [coord[0], coord[1]])
+        );
+        developmentPolygon = {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: coords2D,
+          },
+          properties: parsedFeature.properties || {},
+        };
       }
 
-      // Perform intersection analysis
-      const allProperties = await storage.getAllProperties();
+      // Perform intersection analysis - search in full shapefile if not found in memory
+      const intersectingProperties = await storage.getPropertiesIntersectingPolygon(developmentPolygon);
+      
+      // For each found property, also fetch their legal reserves
+      for (const property of intersectingProperties) {
+        const rls = await storage.getLegalReservesByCarCode(property.carCode);
+        // RLs are already added to memory by getLegalReservesByCarCode
+      }
+      
       const allLegalReserves = await storage.getAllLegalReserves();
       const allAPPs = await storage.getAllAPPs();
 
       const intersections = calculateIntersection(
         developmentPolygon,
-        allProperties,
+        intersectingProperties,
         allLegalReserves,
         allAPPs
       );

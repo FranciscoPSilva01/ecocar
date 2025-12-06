@@ -39,20 +39,28 @@ export function calculateIntersection(
       const propertyArea = turf.area(propPoly) / 10000;
       const percentageOverlap = (overlapArea / propertyArea) * 100;
 
-      // Calculate RL affected
-      const propertyRLs = allLegalReserves.filter(rl => rl.propertyId === property.id);
+      // Calculate RL affected - search by CAR code OR property ID
+      const propertyRLs = allLegalReserves.filter(rl => 
+        rl.propertyId === property.id || rl.carCode === property.carCode
+      );
       let rlAffected = 0;
       for (const rl of propertyRLs) {
-        const rlPoly = turf.polygon(rl.geometry.geometry.coordinates);
-        const rlFc = turf.featureCollection([devPoly, rlPoly]);
-        const rlIntersection = turf.intersect(rlFc);
-        if (rlIntersection) {
-          rlAffected += turf.area(rlIntersection) / 10000;
+        try {
+          const rlPoly = turf.polygon(rl.geometry.geometry.coordinates);
+          const rlFc = turf.featureCollection([devPoly, rlPoly]);
+          const rlIntersection = turf.intersect(rlFc);
+          if (rlIntersection) {
+            rlAffected += turf.area(rlIntersection) / 10000;
+          }
+        } catch (e) {
+          // Skip invalid geometries
         }
       }
 
-      // Calculate APP affected
-      const propertyAPPs = allAPPs.filter(app => app.propertyId === property.id);
+      // Calculate APP affected - search by CAR code OR property ID
+      const propertyAPPs = allAPPs.filter(app => 
+        app.propertyId === property.id || (app as any).carCode === property.carCode
+      );
       let appAffected = 0;
       for (const app of propertyAPPs) {
         const appPoly = turf.polygon(app.geometry.geometry.coordinates);
