@@ -595,9 +595,79 @@ export class MemStorage implements IStorage {
   }
 
   async getLegalReservesByCarCode(carCode: string): Promise<LegalReserve[]> {
-    return Array.from(this.legalReserves.values()).filter(
+    // First, try to find in memory (fast)
+    const inMemory = Array.from(this.legalReserves.values()).filter(
       (rl) => rl.carCode === carCode
     );
+    
+    if (inMemory.length > 0) {
+      return inMemory;
+    }
+
+    // If not in memory, search directly in the shapefile (slower but finds everything)
+    try {
+      console.log(`Reserva Legal para CAR "${carCode}" não encontrada na memória. Buscando no shapefile completo...`);
+      const buffer = await readFile(join(process.cwd(), "attached_assets/RESERVA_LEGAL_1763274468632.zip"));
+      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const geojson = await shp(arrayBuffer);
+      
+      if (!geojson.features || geojson.features.length === 0) {
+        return [];
+      }
+
+      // Search for all legal reserves with this CAR code
+      const matchingFeatures = geojson.features.filter((f: any) => {
+        const codImovel = f.properties?.cod_imovel || f.properties?.COD_IMOVEL || f.properties?.codigo;
+        return codImovel === carCode;
+      });
+
+      if (matchingFeatures.length === 0) {
+        console.log(`Reserva Legal para CAR "${carCode}" não encontrada no shapefile`);
+        return [];
+      }
+
+      // Parse and return all matching legal reserves
+      const legalReserves: LegalReserve[] = [];
+      
+      for (const feature of matchingFeatures) {
+        const props = feature.properties;
+        const area = parseFloat(props?.num_area || props?.area_ha || props?.AREA_HA || props?.area || 0);
+
+        let geometry: Feature<Polygon>;
+        if (feature.geometry.type === "Polygon") {
+          geometry = feature as Feature<Polygon>;
+        } else if (feature.geometry.type === "MultiPolygon") {
+          geometry = {
+            type: "Feature",
+            geometry: {
+              type: "Polygon",
+              coordinates: feature.geometry.coordinates[0],
+            },
+            properties: feature.properties || {},
+          };
+        } else {
+          continue;
+        }
+
+        const rl: LegalReserve = {
+          id: randomUUID(),
+          propertyId: randomUUID(),
+          carCode,
+          area,
+          geometry,
+        };
+
+        // Add to memory for future queries
+        this.legalReserves.set(rl.id, rl);
+        legalReserves.push(rl);
+      }
+
+      console.log(`✓ ${legalReserves.length} Reserva(s) Legal(is) encontrada(s) para CAR "${carCode}" e adicionada(s) à memória`);
+      return legalReserves;
+    } catch (error) {
+      console.error("Erro ao buscar Reserva Legal no shapefile:", error);
+      return [];
+    }
   }
 
   async getAllLegalReserves(): Promise<LegalReserve[]> {
