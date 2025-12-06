@@ -5,6 +5,7 @@ import type {
   LegalReserve,
   PermanentPreservationArea,
   IntersectionResult,
+  MapBiomasAlert,
 } from "@shared/schema";
 
 export function isPointInProperty(
@@ -79,4 +80,59 @@ export function calculateTotalArea(features: { geometry: Feature<Polygon> }[]): 
     total += turf.area(poly) / 10000; // Convert to hectares
   }
   return total;
+}
+
+export function getPropertyBoundingBox(property: CARProperty): [number, number, number, number] {
+  const coords = property.geometry.geometry.coordinates[0];
+  let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+  
+  for (const [lng, lat] of coords) {
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+  
+  return [minLng, minLat, maxLng, maxLat];
+}
+
+export function getPropertyCentroid(property: CARProperty): { latitude: number; longitude: number } {
+  const coords = property.geometry.geometry.coordinates[0];
+  let sumLng = 0, sumLat = 0;
+  
+  for (const [lng, lat] of coords) {
+    sumLng += lng;
+    sumLat += lat;
+  }
+  
+  return {
+    longitude: sumLng / coords.length,
+    latitude: sumLat / coords.length
+  };
+}
+
+export function filterAlertsIntersectingProperty(
+  alerts: MapBiomasAlert[],
+  property: CARProperty
+): MapBiomasAlert[] {
+  if (!alerts || alerts.length === 0) return [];
+  
+  try {
+    const propPoly = turf.polygon(property.geometry.geometry.coordinates);
+    
+    return alerts.filter(alert => {
+      if (!alert.geometry || !alert.geometry.geometry) return false;
+      
+      try {
+        const alertPoly = turf.polygon(alert.geometry.geometry.coordinates);
+        const intersection = turf.intersect(propPoly, alertPoly);
+        return intersection !== null;
+      } catch (e) {
+        return false;
+      }
+    });
+  } catch (e) {
+    console.error("Error filtering alerts:", e);
+    return [];
+  }
 }

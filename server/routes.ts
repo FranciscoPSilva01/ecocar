@@ -6,6 +6,8 @@ import {
   isPointInProperty,
   calculateIntersection,
   calculateTotalArea,
+  getPropertyCentroid,
+  filterAlertsIntersectingProperty,
 } from "./spatialAnalysis";
 import type {
   CARQueryResult,
@@ -64,12 +66,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
           totalArea: 0,
           totalRLArea: 0,
           totalAPPArea: 0,
+          mapBiomasAlerts: [],
         } as CARQueryResult);
       }
 
       // Buscar RLs pelo código CAR (cod_imovel no shapefile)
       const legalReserves = await storage.getLegalReservesByCarCode(carCode);
       const apps = await storage.getAPPsByPropertyId(property.id);
+
+      // Buscar alertas MapBiomas na área do imóvel
+      let mapBiomasAlerts: any[] = [];
+      try {
+        const mapBiomasClient = getMapBiomasClient();
+        if (mapBiomasClient) {
+          const centroid = getPropertyCentroid(property);
+          // Buscar alertas em um raio de 5km ao redor do centróide do imóvel
+          const allAlerts = await mapBiomasClient.getAlertsByCoordinates(
+            centroid.latitude,
+            centroid.longitude,
+            5 // 5km radius
+          );
+          // Filtrar apenas os alertas que intersectam com o imóvel
+          mapBiomasAlerts = filterAlertsIntersectingProperty(allAlerts, property);
+          console.log(`MapBiomas: ${mapBiomasAlerts.length} alertas encontrados dentro do imóvel ${carCode}`);
+        }
+      } catch (alertError) {
+        console.error("Erro ao buscar alertas MapBiomas:", alertError);
+      }
 
       const result: CARQueryResult = {
         properties: [property],
@@ -78,6 +101,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalArea: property.area,
         totalRLArea: legalReserves.reduce((sum, rl) => sum + rl.area, 0),
         totalAPPArea: apps.reduce((sum, app) => sum + app.area, 0),
+        mapBiomasAlerts,
       };
 
       res.json(result);

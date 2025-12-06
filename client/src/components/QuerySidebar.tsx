@@ -58,10 +58,17 @@ export function QuerySidebar({
       return apiRequest<CARQueryResult>("POST", "/api/query/car-code", { carCode });
     },
     onSuccess: (data) => {
-      onQueryResult(data);
+      const alerts = data.mapBiomasAlerts || [];
+      onQueryResult(data, alerts);
+      
+      const alertsMsg = alerts.length > 0 
+        ? ` - ${alerts.length} alerta(s) de desmatamento detectado(s)!` 
+        : "";
+      
       toast({
         title: "Consulta realizada",
-        description: `${data.properties.length} imóvel(is) encontrado(s)`,
+        description: `${data.properties.length} imóvel(is), ${data.legalReserves.length} RL(s)${alertsMsg}`,
+        variant: alerts.length > 0 ? "destructive" : "default",
       });
     },
     onError: () => {

@@ -77,6 +77,7 @@ export interface CARQueryResult {
   totalArea: number;
   totalRLArea: number;
   totalAPPArea: number;
+  mapBiomasAlerts?: MapBiomasAlert[];
 }
 
 // Polygon upload and analysis result
