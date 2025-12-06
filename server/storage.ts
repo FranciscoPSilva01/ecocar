@@ -238,7 +238,7 @@ export class MemStorage implements IStorage {
 
       features.forEach((feature: any) => {
         const props = feature.properties;
-        const area = parseFloat(props?.num_area || props?.area_ha || props?.AREA_HA || props?.area || 0);
+        const totalArea = parseFloat(props?.num_area || props?.area_ha || props?.AREA_HA || props?.area || 0);
         const carCode = props?.cod_imovel || props?.COD_IMOVEL || props?.codigo;
 
         // Try to find matching property by CAR code
@@ -250,31 +250,42 @@ export class MemStorage implements IStorage {
           }
         }
 
-        let geometry: Feature<Polygon>;
         if (feature.geometry.type === "Polygon") {
-          geometry = feature as Feature<Polygon>;
-        } else if (feature.geometry.type === "MultiPolygon") {
-          geometry = {
-            type: "Feature",
-            geometry: {
-              type: "Polygon",
-              coordinates: feature.geometry.coordinates[0],
-            },
-            properties: feature.properties || {},
+          const geometry: Feature<Polygon> = feature as Feature<Polygon>;
+          const rl: LegalReserve = {
+            id: randomUUID(),
+            propertyId,
+            carCode,
+            area: totalArea,
+            geometry,
           };
-        } else {
-          return; // Skip non-polygon features
+          this.legalReserves.set(rl.id, rl);
+        } else if (feature.geometry.type === "MultiPolygon") {
+          // Create separate RL records for each polygon in the MultiPolygon
+          const polygonCount = feature.geometry.coordinates.length;
+          const areaPerPolygon = totalArea / polygonCount;
+          
+          feature.geometry.coordinates.forEach((polygonCoords: number[][][], index: number) => {
+            const geometry: Feature<Polygon> = {
+              type: "Feature",
+              geometry: {
+                type: "Polygon",
+                coordinates: polygonCoords,
+              },
+              properties: { ...feature.properties, partIndex: index + 1, totalParts: polygonCount },
+            };
+            
+            const rl: LegalReserve = {
+              id: randomUUID(),
+              propertyId,
+              carCode,
+              area: areaPerPolygon,
+              geometry,
+            };
+            this.legalReserves.set(rl.id, rl);
+          });
         }
-
-        const rl: LegalReserve = {
-          id: randomUUID(),
-          propertyId,
-          carCode, // Store CAR code for direct lookup
-          area,
-          geometry,
-        };
-
-        this.legalReserves.set(rl.id, rl);
+        // Skip non-polygon features
       });
 
       console.log(`✓ ${this.legalReserves.size} reservas legais carregadas`);
@@ -628,38 +639,51 @@ export class MemStorage implements IStorage {
 
       // Parse and return all matching legal reserves
       const legalReserves: LegalReserve[] = [];
+      const propertyId = randomUUID();
       
       for (const feature of matchingFeatures) {
         const props = feature.properties;
-        const area = parseFloat(props?.num_area || props?.area_ha || props?.AREA_HA || props?.area || 0);
+        const totalArea = parseFloat(props?.num_area || props?.area_ha || props?.AREA_HA || props?.area || 0);
 
-        let geometry: Feature<Polygon>;
         if (feature.geometry.type === "Polygon") {
-          geometry = feature as Feature<Polygon>;
-        } else if (feature.geometry.type === "MultiPolygon") {
-          geometry = {
-            type: "Feature",
-            geometry: {
-              type: "Polygon",
-              coordinates: feature.geometry.coordinates[0],
-            },
-            properties: feature.properties || {},
+          const geometry: Feature<Polygon> = feature as Feature<Polygon>;
+          const rl: LegalReserve = {
+            id: randomUUID(),
+            propertyId,
+            carCode,
+            area: totalArea,
+            geometry,
           };
-        } else {
-          continue;
+          this.legalReserves.set(rl.id, rl);
+          legalReserves.push(rl);
+        } else if (feature.geometry.type === "MultiPolygon") {
+          // Create separate RL records for each polygon in the MultiPolygon
+          const polygonCount = feature.geometry.coordinates.length;
+          const areaPerPolygon = totalArea / polygonCount;
+          
+          for (let i = 0; i < polygonCount; i++) {
+            const polygonCoords = feature.geometry.coordinates[i];
+            const geometry: Feature<Polygon> = {
+              type: "Feature",
+              geometry: {
+                type: "Polygon",
+                coordinates: polygonCoords,
+              },
+              properties: { ...feature.properties, partIndex: i + 1, totalParts: polygonCount },
+            };
+            
+            const rl: LegalReserve = {
+              id: randomUUID(),
+              propertyId,
+              carCode,
+              area: areaPerPolygon,
+              geometry,
+            };
+            this.legalReserves.set(rl.id, rl);
+            legalReserves.push(rl);
+          }
         }
-
-        const rl: LegalReserve = {
-          id: randomUUID(),
-          propertyId: randomUUID(),
-          carCode,
-          area,
-          geometry,
-        };
-
-        // Add to memory for future queries
-        this.legalReserves.set(rl.id, rl);
-        legalReserves.push(rl);
+        // Skip non-polygon features
       }
 
       console.log(`✓ ${legalReserves.length} Reserva(s) Legal(is) encontrada(s) para CAR "${carCode}" e adicionada(s) à memória`);
