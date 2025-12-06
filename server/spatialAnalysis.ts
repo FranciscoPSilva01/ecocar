@@ -29,8 +29,9 @@ export function calculateIntersection(
   for (const property of properties) {
     const propPoly = turf.polygon(property.geometry.geometry.coordinates);
     
-    // Check if there's an intersection
-    const intersection = turf.intersect(devPoly, propPoly);
+    // Check if there's an intersection using featureCollection
+    const fc = turf.featureCollection([devPoly, propPoly]);
+    const intersection = turf.intersect(fc);
 
     if (intersection) {
       // Calculate overlap area in hectares
@@ -43,7 +44,8 @@ export function calculateIntersection(
       let rlAffected = 0;
       for (const rl of propertyRLs) {
         const rlPoly = turf.polygon(rl.geometry.geometry.coordinates);
-        const rlIntersection = turf.intersect(devPoly, rlPoly);
+        const rlFc = turf.featureCollection([devPoly, rlPoly]);
+        const rlIntersection = turf.intersect(rlFc);
         if (rlIntersection) {
           rlAffected += turf.area(rlIntersection) / 10000;
         }
@@ -54,7 +56,8 @@ export function calculateIntersection(
       let appAffected = 0;
       for (const app of propertyAPPs) {
         const appPoly = turf.polygon(app.geometry.geometry.coordinates);
-        const appIntersection = turf.intersect(devPoly, appPoly);
+        const appFc = turf.featureCollection([devPoly, appPoly]);
+        const appIntersection = turf.intersect(appFc);
         if (appIntersection) {
           appAffected += turf.area(appIntersection) / 10000;
         }
@@ -125,7 +128,8 @@ export function filterAlertsIntersectingProperty(
       
       try {
         const alertPoly = turf.polygon(alert.geometry.geometry.coordinates);
-        const intersection = turf.intersect(propPoly, alertPoly);
+        const fc = turf.featureCollection([propPoly, alertPoly]);
+        const intersection = turf.intersect(fc);
         return intersection !== null;
       } catch (e) {
         return false;

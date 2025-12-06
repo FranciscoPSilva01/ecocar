@@ -27,6 +27,10 @@ import { getMapBiomasClient } from "./mapbiomas";
 import shp from "shpjs";
 import JSZip from "jszip";
 import type { Feature, Polygon } from "geojson";
+import { DOMParser } from "@xmldom/xmldom";
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
+const togeojson = require("togeojson");
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -248,8 +252,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return res.status(400).json({ error: "Invalid GeoJSON format" });
         }
       } else if (fileName.endsWith(".kml")) {
-        // Parse KML (simplified - in production use a proper KML parser)
-        return res.status(400).json({ error: "KML parsing not yet implemented. Please use GeoJSON or Shapefile." });
+        // Parse KML using togeojson
+        try {
+          const kmlString = req.file.buffer.toString("utf-8");
+          const dom = new DOMParser().parseFromString(kmlString, "text/xml");
+          const geojson = togeojson.kml(dom);
+          
+          if (geojson.features && geojson.features.length > 0) {
+            // Find first polygon or multipolygon feature
+            const polygonFeature = geojson.features.find(
+              (f: any) => f.geometry && (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon")
+            );
+            if (polygonFeature) {
+              parsedFeature = polygonFeature;
+            } else {
+              return res.status(400).json({ error: "No polygon found in KML file" });
+            }
+          } else {
+            return res.status(400).json({ error: "No features found in KML file" });
+          }
+        } catch (kmlError) {
+          console.error("KML parsing error:", kmlError);
+          return res.status(400).json({ error: "Invalid KML file format" });
+        }
       } else if (fileName.endsWith(".zip")) {
         // Parse Shapefile ZIP
         try {

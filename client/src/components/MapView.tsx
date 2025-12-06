@@ -73,14 +73,6 @@ export function MapView({
     fillOpacity: 0.3,
   };
 
-  const developmentStyle = {
-    color: "#dc2626",
-    weight: 3,
-    fillColor: "#ef4444",
-    fillOpacity: 0.1,
-    dashArray: "10, 5",
-  };
-
   const alertStyle = {
     color: "#dc2626",
     weight: 2,
@@ -190,19 +182,7 @@ export function MapView({
           </GeoJSON>
         ))}
 
-        {/* Development Polygon */}
-        {analysisResult && selectedLayers.development && (
-          <GeoJSON
-            data={analysisResult.developmentPolygon}
-            style={developmentStyle}
-          >
-            <Popup>
-              <div className="p-2">
-                <p className="font-medium">Polígono do Empreendimento</p>
-              </div>
-            </Popup>
-          </GeoJSON>
-        )}
+        {/* Development Polygon - NOT rendered after query as per user request */}
 
         {/* Intersected Properties from Analysis */}
         {analysisResult && selectedLayers.properties && analysisResult.intersections.map((intersection) => (
