@@ -384,35 +384,83 @@ export class MapBiomasClient {
   // Convert WKT to GeoJSON Feature
   private wktToGeoJSON(wkt: string): any {
     try {
-      // Simple WKT POLYGON parser
-      // Format: "POLYGON((lng1 lat1, lng2 lat2, ...))"
-      if (!wkt || !wkt.startsWith('POLYGON') && !wkt.startsWith('MULTIPOLYGON')) {
-        return undefined;
+      if (!wkt) return undefined;
+      
+      // Handle MULTIPOLYGON
+      if (wkt.startsWith('MULTIPOLYGON')) {
+        // Extract all polygon rings from MULTIPOLYGON
+        // Format: MULTIPOLYGON(((lng lat, lng lat, ...)), ((lng lat, lng lat, ...)))
+        const multiMatch = wkt.match(/MULTIPOLYGON\s*\(\(\(([\s\S]+)\)\)\)/);
+        if (!multiMatch) return undefined;
+        
+        // Split by )),((  to get individual polygons
+        const polygonStrings = multiMatch[1].split(/\)\),\s*\(\(/);
+        
+        // Just use the first polygon for simplicity (largest usually)
+        const firstPolygonStr = polygonStrings[0];
+        const coordinates = this.parseCoordinateString(firstPolygonStr);
+        
+        if (coordinates.length === 0) return undefined;
+        
+        return {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [coordinates]
+          },
+          properties: {}
+        };
       }
-
-      // Extract coordinates from WKT
-      const coordsMatch = wkt.match(/\(\((.*?)\)\)/);
-      if (!coordsMatch) return undefined;
-
-      const coordsStr = coordsMatch[1];
-      const coordinates = coordsStr.split(',').map(pair => {
-        const [lng, lat] = pair.trim().split(' ').map(parseFloat);
-        return [lng, lat];
-      });
-
-      if (coordinates.length === 0) return undefined;
-
-      return {
-        type: "Feature",
-        geometry: {
-          type: "Polygon",
-          coordinates: [coordinates]
-        },
-        properties: {}
-      };
+      
+      // Handle POLYGON
+      if (wkt.startsWith('POLYGON')) {
+        // Format: POLYGON((lng lat, lng lat, ...))
+        // Use greedy match to get all coordinates
+        const polyMatch = wkt.match(/POLYGON\s*\(\(([\s\S]+)\)\)/);
+        if (!polyMatch) return undefined;
+        
+        // Handle polygons with holes - split by ),(
+        const rings = polyMatch[1].split(/\),\s*\(/);
+        
+        // Parse outer ring (first one)
+        const outerRing = this.parseCoordinateString(rings[0]);
+        
+        if (outerRing.length === 0) return undefined;
+        
+        return {
+          type: "Feature",
+          geometry: {
+            type: "Polygon",
+            coordinates: [outerRing]
+          },
+          properties: {}
+        };
+      }
+      
+      return undefined;
     } catch (error) {
       console.error("Error converting WKT to GeoJSON:", error);
       return undefined;
+    }
+  }
+  
+  // Parse coordinate string like "lng1 lat1, lng2 lat2, ..."
+  private parseCoordinateString(coordStr: string): number[][] {
+    try {
+      return coordStr.split(',').map(pair => {
+        const trimmed = pair.trim();
+        const parts = trimmed.split(/\s+/);
+        if (parts.length >= 2) {
+          const lng = parseFloat(parts[0]);
+          const lat = parseFloat(parts[1]);
+          if (!isNaN(lng) && !isNaN(lat)) {
+            return [lng, lat];
+          }
+        }
+        return null;
+      }).filter((coord): coord is number[] => coord !== null);
+    } catch (error) {
+      return [];
     }
   }
 }
