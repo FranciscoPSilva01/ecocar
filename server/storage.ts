@@ -920,11 +920,19 @@ export class MemStorage implements IStorage {
   }
 
   async getANMProcessByNumber(processNumber: string): Promise<ANMProcess | undefined> {
-    const normalizedSearch = processNumber.toLowerCase().replace(/[^a-z0-9]/g, "");
+    // Check if format includes year (e.g., "803124/2017")
+    const parts = processNumber.split("/");
+    const searchNumber = parts[0].replace(/[^0-9]/g, "");
+    const searchYear = parts.length > 1 ? parseInt(parts[1].replace(/[^0-9]/g, "")) : null;
+    
     return Array.from(this.anmProcesses.values()).find((p) => {
       const processStr = String(p.processNumber);
-      const normalizedProcess = processStr.toLowerCase().replace(/[^a-z0-9]/g, "");
-      return normalizedProcess.includes(normalizedSearch) || normalizedSearch.includes(normalizedProcess);
+      const numberMatch = processStr.includes(searchNumber) || searchNumber.includes(processStr);
+      
+      if (searchYear && numberMatch) {
+        return p.year === searchYear;
+      }
+      return numberMatch;
     });
   }
 
