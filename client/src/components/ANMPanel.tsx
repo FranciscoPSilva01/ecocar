@@ -30,18 +30,22 @@ export function ANMPanel({
   const adjustToOrthogonal = (coords: Array<[number, number]>): Array<[number, number]> => {
     if (coords.length < 3) return coords;
     
-    const adjusted: Array<[number, number]> = [coords[0]];
+    const inputCoords = coords[0][0] === coords[coords.length - 1][0] && 
+                        coords[0][1] === coords[coords.length - 1][1]
+      ? coords.slice(0, -1)
+      : coords;
     
-    for (let i = 1; i < coords.length - 1; i++) {
+    const adjusted: Array<[number, number]> = [inputCoords[0]];
+    
+    for (let i = 1; i < inputCoords.length; i++) {
       const prev = adjusted[adjusted.length - 1];
-      const curr = coords[i];
-      const next = coords[i + 1];
+      const curr = inputCoords[i];
       
-      const dxPrev = curr[0] - prev[0];
-      const dyPrev = curr[1] - prev[1];
+      const dx = curr[0] - prev[0];
+      const dy = curr[1] - prev[1];
       
       let newPoint: [number, number];
-      if (Math.abs(dxPrev) > Math.abs(dyPrev)) {
+      if (Math.abs(dx) > Math.abs(dy)) {
         newPoint = [curr[0], prev[1]];
       } else {
         newPoint = [prev[0], curr[1]];
@@ -63,7 +67,7 @@ export function ANMPanel({
       }
     }
     
-    adjusted.push([...first]);
+    adjusted.push([first[0], first[1]]);
     
     return adjusted;
   };
