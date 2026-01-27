@@ -152,6 +152,24 @@ export function ANMPanel({
     return `${degrees}°${minutes}'${seconds}"${direction}`;
   };
 
+  const decimalToANMFormat = (decimal: number): string => {
+    const sign = decimal < 0 ? "-" : "+";
+    const absDecimal = Math.abs(decimal);
+    const degrees = Math.floor(absDecimal);
+    const minutesFloat = (absDecimal - degrees) * 60;
+    const minutes = Math.floor(minutesFloat);
+    const secondsFloat = (minutesFloat - minutes) * 60;
+    const secondsInt = Math.floor(secondsFloat);
+    const milliseconds = Math.round((secondsFloat - secondsInt) * 1000);
+    
+    const degStr = degrees.toString().padStart(3, "0");
+    const minStr = minutes.toString().padStart(2, "0");
+    const secStr = secondsInt.toString().padStart(2, "0");
+    const msStr = milliseconds.toString().padStart(3, "0");
+    
+    return `${sign};${degStr};${minStr};${secStr};${msStr}`;
+  };
+
   const exportToCSV = () => {
     if (!drawnPolygon) {
       toast({
@@ -164,13 +182,13 @@ export function ANMPanel({
 
     const coords = drawnPolygon.geometry.coordinates[0];
     
-    let csv = "Vértice;Latitude;Longitude;Lat_Decimal;Lng_Decimal\n";
+    let csv = "";
     
     for (let i = 0; i < coords.length - 1; i++) {
       const [lng, lat] = coords[i];
-      const latDMS = decimalToDMS(lat, true);
-      const lngDMS = decimalToDMS(lng, false);
-      csv += `${i + 1};${latDMS};${lngDMS};${lat.toFixed(6)};${lng.toFixed(6)}\n`;
+      const latANM = decimalToANMFormat(lat);
+      const lngANM = decimalToANMFormat(lng);
+      csv += `${latANM};${lngANM}\n`;
     }
 
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -182,7 +200,7 @@ export function ANMPanel({
 
     toast({
       title: "Sucesso",
-      description: "Coordenadas exportadas em CSV",
+      description: "Coordenadas exportadas no padrão ANM",
     });
   };
 
