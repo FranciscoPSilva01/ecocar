@@ -243,10 +243,9 @@ export function ANMPanel({
 
     setIsSearching(true);
     try {
-      const response = await apiRequest("POST", "/api/query/anm/process", {
+      const result: ANMQueryResult = await apiRequest("POST", "/api/query/anm/process", {
         processNumber: processNumber.trim(),
       });
-      const result: ANMQueryResult = await response.json();
       
       setSearchResults(result.processes);
       
@@ -285,10 +284,9 @@ export function ANMPanel({
 
     setIsSearching(true);
     try {
-      const response = await apiRequest("POST", "/api/query/anm/name", {
+      const result: ANMQueryResult = await apiRequest("POST", "/api/query/anm/name", {
         name: searchName.trim(),
       });
-      const result: ANMQueryResult = await response.json();
       
       setSearchResults(result.processes);
       
