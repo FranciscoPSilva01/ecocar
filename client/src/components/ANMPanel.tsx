@@ -35,7 +35,8 @@ export function ANMPanel({
       ? coords.slice(0, -1)
       : coords;
     
-    const adjusted: Array<[number, number]> = [inputCoords[0]];
+    const first: [number, number] = [inputCoords[0][0], inputCoords[0][1]];
+    const adjusted: Array<[number, number]> = [first];
     
     for (let i = 1; i < inputCoords.length; i++) {
       const prev = adjusted[adjusted.length - 1];
@@ -55,19 +56,19 @@ export function ANMPanel({
     }
     
     const last = adjusted[adjusted.length - 1];
-    const first = adjusted[0];
     
-    if (last[0] !== first[0] && last[1] !== first[1]) {
-      const dx = first[0] - last[0];
-      const dy = first[1] - last[1];
-      if (Math.abs(dx) > Math.abs(dy)) {
-        adjusted.push([first[0], last[1]]);
-      } else {
-        adjusted.push([last[0], first[1]]);
+    if (last[0] !== first[0] || last[1] !== first[1]) {
+      if (last[0] !== first[0] && last[1] !== first[1]) {
+        const dx = first[0] - last[0];
+        const dy = first[1] - last[1];
+        if (Math.abs(dx) > Math.abs(dy)) {
+          adjusted.push([first[0], last[1]]);
+        } else {
+          adjusted.push([last[0], first[1]]);
+        }
       }
+      adjusted.push([first[0], first[1]]);
     }
-    
-    adjusted.push([first[0], first[1]]);
     
     return adjusted;
   };
