@@ -2,9 +2,12 @@ import { useState, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { Pencil, Upload, Download, Trash2, RotateCcw } from "lucide-react";
+import { Pencil, Upload, Download, Trash2, Search, Loader2 } from "lucide-react";
 import type { Feature, Polygon } from "geojson";
+import type { ANMProcess, ANMQueryResult } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
 
 interface ANMPanelProps {
   onPolygonDrawn: (polygon: Feature<Polygon>) => void;
@@ -13,6 +16,7 @@ interface ANMPanelProps {
   isDrawing: boolean;
   onStartDrawing: () => void;
   onStopDrawing: () => void;
+  onANMQueryResult?: (processes: ANMProcess[]) => void;
 }
 
 export function ANMPanel({
@@ -22,10 +26,15 @@ export function ANMPanel({
   isDrawing,
   onStartDrawing,
   onStopDrawing,
+  onANMQueryResult,
 }: ANMPanelProps) {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [vertices, setVertices] = useState<Array<{ lat: number; lng: number }>>([]);
+  const [processNumber, setProcessNumber] = useState("");
+  const [searchName, setSearchName] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<ANMProcess[]>([]);
 
   const adjustToOrthogonal = (coords: Array<[number, number]>): Array<[number, number]> => {
     if (coords.length < 3) return coords;
@@ -222,8 +231,166 @@ export function ANMPanel({
     }
   };
 
+  const handleSearchByProcess = async () => {
+    if (!processNumber.trim()) {
+      toast({
+        title: "Erro",
+        description: "Digite o número do processo",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSearching(true);
+    try {
+      const response = await apiRequest("POST", "/api/query/anm/process", {
+        processNumber: processNumber.trim(),
+      });
+      const result: ANMQueryResult = await response.json();
+      
+      setSearchResults(result.processes);
+      
+      if (result.processes.length === 0) {
+        toast({
+          title: "Nenhum resultado",
+          description: "Processo não encontrado",
+        });
+      } else {
+        toast({
+          title: "Sucesso",
+          description: `${result.processes.length} processo(s) encontrado(s)`,
+        });
+        onANMQueryResult?.(result.processes);
+      }
+    } catch (error) {
+      toast({
+        title: "Erro",
+        description: "Erro ao buscar processo ANM",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSearchByName = async () => {
+    if (!searchName.trim()) {
+      toast({
+        title: "Erro",
+        description: "Digite o nome para buscar",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSearching(true);
+    try {
+      const response = await apiRequest("POST", "/api/query/anm/name", {
+        name: searchName.trim(),
+      });
+      const result: ANMQueryResult = await response.json();
+      
+      setSearchResults(result.processes);
+      
+      if (result.processes.length === 0) {
+        toast({
+          title: "Nenhum resultado",
+          description: "Nenhum processo encontrado com esse nome",
+        });
+      } else {
+        toast({
+          title: "Sucesso",
+          description: `${result.processes.length} processo(s) encontrado(s)`,
+        });
+        onANMQueryResult?.(result.processes);
+      }
+    } catch (error) {
+      toast({
+        title: "Erro",
+        description: "Erro ao buscar processos ANM",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
+      {/* Consulta de Processos ANM */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Search className="h-4 w-4" />
+            Consultar Processos ANM
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="processNumber">Número do Processo</Label>
+            <div className="flex gap-2">
+              <Input
+                id="processNumber"
+                placeholder="Ex: 800.001/2020"
+                value={processNumber}
+                onChange={(e) => setProcessNumber(e.target.value)}
+                data-testid="input-process-number"
+              />
+              <Button
+                onClick={handleSearchByProcess}
+                disabled={isSearching}
+                data-testid="button-search-process"
+              >
+                {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="searchName">Nome do Titular</Label>
+            <div className="flex gap-2">
+              <Input
+                id="searchName"
+                placeholder="Ex: Mineração ABC"
+                value={searchName}
+                onChange={(e) => setSearchName(e.target.value)}
+                data-testid="input-search-name"
+              />
+              <Button
+                onClick={handleSearchByName}
+                disabled={isSearching}
+                data-testid="button-search-name"
+              >
+                {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              </Button>
+            </div>
+          </div>
+
+          {searchResults.length > 0 && (
+            <div className="border-t pt-3 mt-3">
+              <Label className="text-sm font-medium">Resultados ({searchResults.length})</Label>
+              <div className="max-h-48 overflow-y-auto mt-2 space-y-2">
+                {searchResults.map((process) => (
+                  <div
+                    key={process.id}
+                    className="p-2 bg-muted rounded-md text-sm cursor-pointer hover-elevate"
+                    onClick={() => onANMQueryResult?.([process])}
+                    data-testid={`anm-result-${process.id}`}
+                  >
+                    <p className="font-medium">{process.processNumber}</p>
+                    <p className="text-muted-foreground text-xs">{process.name}</p>
+                    <p className="text-muted-foreground text-xs">
+                      {process.phase} | {process.substance} | {process.areaHa.toFixed(2)} ha
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Desenhar Requerimento */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">

@@ -3,6 +3,7 @@ import type {
   LegalReserve,
   PermanentPreservationArea,
   Municipality,
+  ANMProcess,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import type { Feature, Polygon, Point } from "geojson";
@@ -29,6 +30,11 @@ export interface IStorage {
   
   // Municipalities
   getAllMunicipalities(): Promise<Municipality[]>;
+  
+  // ANM Processes
+  getAllANMProcesses(): Promise<ANMProcess[]>;
+  getANMProcessByNumber(processNumber: string): Promise<ANMProcess | undefined>;
+  getANMProcessesByName(name: string): Promise<ANMProcess[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -36,12 +42,14 @@ export class MemStorage implements IStorage {
   private legalReserves: Map<string, LegalReserve>;
   private apps: Map<string, PermanentPreservationArea>;
   private municipalities: Map<string, Municipality>;
+  private anmProcesses: Map<string, ANMProcess>;
 
   constructor() {
     this.properties = new Map();
     this.legalReserves = new Map();
     this.apps = new Map();
     this.municipalities = new Map();
+    this.anmProcesses = new Map();
   }
 
   async initialize() {
@@ -64,7 +72,10 @@ export class MemStorage implements IStorage {
     // Load legal reserves from shapefile
     await this.loadLegalReserves();
     
-    console.log(`Carregados: ${this.properties.size} imóveis, ${this.legalReserves.size} RLs, ${this.municipalities.size} municípios`);
+    // Load ANM processes from shapefile
+    await this.loadANMProcesses();
+    
+    console.log(`Carregados: ${this.properties.size} imóveis, ${this.legalReserves.size} RLs, ${this.municipalities.size} municípios, ${this.anmProcesses.size} processos ANM`);
   }
 
   // Store municipality geometries for spatial analysis
@@ -817,6 +828,98 @@ export class MemStorage implements IStorage {
 
   async getAllMunicipalities(): Promise<Municipality[]> {
     return Array.from(this.municipalities.values());
+  }
+
+  private async loadANMProcesses() {
+    try {
+      const buffer = await readFile(join(process.cwd(), "attached_assets/ANM_PI.zip"));
+      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const geojson = await shp(arrayBuffer);
+      
+      if (!geojson.features || geojson.features.length === 0) {
+        console.warn("Nenhum processo ANM encontrado no shapefile");
+        return;
+      }
+
+      console.log(`Carregando ${geojson.features.length} processos ANM...`);
+      
+      if (geojson.features.length > 0) {
+        console.log("Colunas do shapefile ANM:", Object.keys(geojson.features[0].properties || {}).join(", "));
+      }
+
+      for (const feature of geojson.features) {
+        if (!feature.geometry || (feature.geometry.type !== "Polygon" && feature.geometry.type !== "MultiPolygon")) {
+          continue;
+        }
+
+        const props = feature.properties || {};
+        const processNumber = props.NUMERO || props.numero || props.PROCESSO || "";
+        const name = props.NOME || props.nome || "";
+        const year = parseInt(props.ANO || props.ano || "0") || 0;
+        const phase = props.FASE || props.fase || "";
+        const substance = props.SUBS || props.subs || props.SUBSTANCIA || "";
+        const use = props.USO || props.uso || "";
+        const lastEvent = props.ULT_EVENTO || props.ult_evento || "";
+        const areaHa = parseFloat(props.AREA_HA || props.area_ha || "0") || 0;
+
+        let geometry: Feature<Polygon>;
+        if (feature.geometry.type === "MultiPolygon") {
+          geometry = {
+            type: "Feature",
+            geometry: {
+              type: "Polygon",
+              coordinates: feature.geometry.coordinates[0],
+            },
+            properties: props,
+          };
+        } else {
+          geometry = {
+            type: "Feature",
+            geometry: feature.geometry,
+            properties: props,
+          };
+        }
+
+        const anmProcess: ANMProcess = {
+          id: randomUUID(),
+          processNumber,
+          name,
+          year,
+          phase,
+          substance,
+          use,
+          lastEvent,
+          areaHa,
+          geometry,
+        };
+
+        this.anmProcesses.set(anmProcess.id, anmProcess);
+      }
+
+      console.log(`✓ ${this.anmProcesses.size} processos ANM carregados`);
+    } catch (error) {
+      console.warn("⚠ Erro ao carregar processos ANM:", error);
+    }
+  }
+
+  async getAllANMProcesses(): Promise<ANMProcess[]> {
+    return Array.from(this.anmProcesses.values());
+  }
+
+  async getANMProcessByNumber(processNumber: string): Promise<ANMProcess | undefined> {
+    const normalizedSearch = processNumber.toLowerCase().replace(/[^a-z0-9]/g, "");
+    return Array.from(this.anmProcesses.values()).find((p) => {
+      const normalizedProcess = p.processNumber.toLowerCase().replace(/[^a-z0-9]/g, "");
+      return normalizedProcess.includes(normalizedSearch) || normalizedSearch.includes(normalizedProcess);
+    });
+  }
+
+  async getANMProcessesByName(name: string): Promise<ANMProcess[]> {
+    const normalizedSearch = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return Array.from(this.anmProcesses.values()).filter((p) => {
+      const normalizedName = p.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return normalizedName.includes(normalizedSearch);
+    });
   }
 }
 

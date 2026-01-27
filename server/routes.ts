@@ -452,6 +452,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ANM Process queries
+  app.post("/api/query/anm/process", async (req, res) => {
+    try {
+      const { processNumber } = req.body;
+      
+      if (!processNumber || typeof processNumber !== "string") {
+        return res.status(400).json({ error: "Process number is required" });
+      }
+
+      const process = await storage.getANMProcessByNumber(processNumber);
+      
+      if (!process) {
+        return res.json({ processes: [], totalArea: 0 });
+      }
+
+      res.json({
+        processes: [process],
+        totalArea: process.areaHa,
+      });
+    } catch (error) {
+      console.error("Error querying ANM by process number:", error);
+      res.status(500).json({ error: "Failed to query ANM process" });
+    }
+  });
+
+  app.post("/api/query/anm/name", async (req, res) => {
+    try {
+      const { name } = req.body;
+      
+      if (!name || typeof name !== "string") {
+        return res.status(400).json({ error: "Name is required" });
+      }
+
+      const processes = await storage.getANMProcessesByName(name);
+      const totalArea = processes.reduce((sum, p) => sum + p.areaHa, 0);
+
+      res.json({
+        processes,
+        totalArea,
+      });
+    } catch (error) {
+      console.error("Error querying ANM by name:", error);
+      res.status(500).json({ error: "Failed to query ANM processes" });
+    }
+  });
+
+  app.get("/api/anm/all", async (req, res) => {
+    try {
+      const processes = await storage.getAllANMProcesses();
+      const totalArea = processes.reduce((sum, p) => sum + p.areaHa, 0);
+      res.json({ processes, totalArea });
+    } catch (error) {
+      console.error("Error fetching all ANM processes:", error);
+      res.status(500).json({ error: "Failed to fetch ANM processes" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

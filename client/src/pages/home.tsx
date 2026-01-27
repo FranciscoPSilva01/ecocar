@@ -2,7 +2,7 @@ import { useState } from "react";
 import { MapView } from "@/components/MapView";
 import { QuerySidebar } from "@/components/QuerySidebar";
 import { ResultsPanel } from "@/components/ResultsPanel";
-import type { CARQueryResult, PolygonAnalysisResult, QueryType, MapBiomasAlert } from "@shared/schema";
+import type { CARQueryResult, PolygonAnalysisResult, QueryType, MapBiomasAlert, ANMProcess } from "@shared/schema";
 import type { Feature, Polygon } from "geojson";
 
 export default function Home() {
@@ -23,6 +23,7 @@ export default function Home() {
   const [anmPolygon, setAnmPolygon] = useState<Feature<Polygon> | null>(null);
   const [isDrawingAnm, setIsDrawingAnm] = useState(false);
   const [anmDrawPoints, setAnmDrawPoints] = useState<Array<[number, number]>>([]);
+  const [anmQueryResults, setAnmQueryResults] = useState<ANMProcess[]>([]);
 
   const handleQueryResult = (result: CARQueryResult, alerts?: MapBiomasAlert[]) => {
     setQueryResult(result);
@@ -163,6 +164,29 @@ export default function Home() {
     }
   };
 
+  const handleANMQueryResult = (processes: ANMProcess[]) => {
+    setAnmQueryResults(processes);
+    
+    if (processes.length > 0 && processes[0].geometry) {
+      try {
+        const coords = processes[0].geometry.geometry.coordinates[0];
+        if (coords && coords.length > 0) {
+          let sumLng = 0, sumLat = 0;
+          for (const coord of coords) {
+            sumLng += coord[0];
+            sumLat += coord[1];
+          }
+          const centerLat = sumLat / coords.length;
+          const centerLng = sumLng / coords.length;
+          setMapCenter([centerLat, centerLng]);
+          setMapZoom(14);
+        }
+      } catch (error) {
+        console.warn("Error centering map on ANM query result:", error);
+      }
+    }
+  };
+
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       <QuerySidebar
@@ -177,6 +201,7 @@ export default function Home() {
         isDrawingAnm={isDrawingAnm}
         onStartDrawingAnm={handleStartDrawingAnm}
         onStopDrawingAnm={handleStopDrawingAnm}
+        onANMQueryResult={handleANMQueryResult}
       />
 
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -193,6 +218,7 @@ export default function Home() {
             anmPolygon={anmPolygon}
             anmDrawPoints={anmDrawPoints}
             isDrawingAnm={isDrawingAnm}
+            anmQueryResults={anmQueryResults}
           />
         </div>
 

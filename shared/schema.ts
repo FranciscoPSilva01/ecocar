@@ -151,3 +151,34 @@ export interface MapBiomasAlertsResponse {
   alerts: MapBiomasAlert[];
   total: number;
 }
+
+// ANM Process (Processo ANM - Mineração)
+export interface ANMProcess {
+  id: string;
+  processNumber: string; // NUMERO
+  name: string; // NOME
+  year: number; // ANO
+  phase: string; // FASE
+  substance: string; // SUBS
+  use: string; // USO
+  lastEvent: string; // ULT_EVENTO
+  areaHa: number; // AREA_HA
+  geometry: Feature<Polygon>;
+}
+
+// ANM Query schemas
+export const queryANMByProcessSchema = z.object({
+  processNumber: z.string().min(1, "Process number is required"),
+});
+export type QueryANMByProcessRequest = z.infer<typeof queryANMByProcessSchema>;
+
+export const queryANMByNameSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+});
+export type QueryANMByNameRequest = z.infer<typeof queryANMByNameSchema>;
+
+// ANM Query result
+export interface ANMQueryResult {
+  processes: ANMProcess[];
+  totalArea: number;
+}

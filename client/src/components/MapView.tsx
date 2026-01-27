@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, GeoJSON, useMap, LayersControl, Popup, Polylin
 import type { Map as LeafletMap } from "leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { CARQueryResult, PolygonAnalysisResult, MapBiomasAlert } from "@shared/schema";
+import type { CARQueryResult, PolygonAnalysisResult, MapBiomasAlert, ANMProcess } from "@shared/schema";
 import type { Feature, Polygon } from "geojson";
 
 const { BaseLayer } = LayersControl;
@@ -33,6 +33,7 @@ interface MapViewProps {
   anmPolygon?: Feature<Polygon> | null;
   anmDrawPoints?: Array<[number, number]>;
   isDrawingAnm?: boolean;
+  anmQueryResults?: ANMProcess[];
 }
 
 function MapController({ center, zoom }: { center: [number, number]; zoom: number }) {
@@ -81,6 +82,7 @@ export function MapView({
   anmPolygon,
   anmDrawPoints = [],
   isDrawingAnm = false,
+  anmQueryResults = [],
 }: MapViewProps) {
   const mapRef = useRef<LeafletMap | null>(null);
 
@@ -337,6 +339,30 @@ export function MapView({
             ))}
           </>
         )}
+
+        {/* ANM Query Results */}
+        {anmQueryResults.map((process) => (
+          <GeoJSON
+            key={`anm-query-${process.id}`}
+            data={process.geometry}
+            style={{
+              color: "#7c3aed",
+              weight: 2,
+              fillColor: "#8b5cf6",
+              fillOpacity: 0.3,
+            }}
+          >
+            <Popup>
+              <div className="p-2" data-testid={`anm-query-popup-${process.id}`}>
+                <p className="font-medium text-purple-600">{process.processNumber}</p>
+                <p className="text-sm font-medium mt-1">{process.name}</p>
+                <p className="text-sm text-muted-foreground">Fase: {process.phase}</p>
+                <p className="text-sm text-muted-foreground">Substância: {process.substance}</p>
+                <p className="text-sm text-muted-foreground">Área: {process.areaHa.toFixed(2)} ha</p>
+              </div>
+            </Popup>
+          </GeoJSON>
+        ))}
       </MapContainer>
 
       {/* Layer Control Legend */}

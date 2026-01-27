@@ -33,6 +33,7 @@ interface QuerySidebarProps {
   isDrawingAnm: boolean;
   onStartDrawingAnm: () => void;
   onStopDrawingAnm: () => void;
+  onANMQueryResult?: (processes: any[]) => void;
 }
 
 export function QuerySidebar({
@@ -47,6 +48,7 @@ export function QuerySidebar({
   isDrawingAnm,
   onStartDrawingAnm,
   onStopDrawingAnm,
+  onANMQueryResult,
 }: QuerySidebarProps) {
   const { toast } = useToast();
   const [carCode, setCarCode] = useState("");
@@ -395,6 +397,7 @@ export function QuerySidebar({
               isDrawing={isDrawingAnm}
               onStartDrawing={onStartDrawingAnm}
               onStopDrawing={onStopDrawingAnm}
+              onANMQueryResult={onANMQueryResult}
             />
           )}
 
