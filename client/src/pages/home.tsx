@@ -90,37 +90,40 @@ export default function Home() {
       }
       
       setAnmDrawPoints(newPoints);
+    }
+  };
+
+  const handleMapDoubleClick = (lat: number, lng: number) => {
+    if (isDrawingAnm && queryType === "anm" && anmDrawPoints.length >= 2) {
+      const closedCoords = [...anmDrawPoints];
+      const first = closedCoords[0];
+      const last = closedCoords[closedCoords.length - 1];
       
-      if (newPoints.length >= 3) {
-        const closedCoords = [...newPoints];
-        const first = closedCoords[0];
-        const last = closedCoords[closedCoords.length - 1];
-        
-        if (last[0] !== first[0] && last[1] !== first[1]) {
-          const dx = first[0] - last[0];
-          const dy = first[1] - last[1];
-          if (Math.abs(dx) > Math.abs(dy)) {
-            closedCoords.push([first[0], last[1]]);
-          } else {
-            closedCoords.push([last[0], first[1]]);
-          }
+      if (last[0] !== first[0] && last[1] !== first[1]) {
+        const dx = first[0] - last[0];
+        const dy = first[1] - last[1];
+        if (Math.abs(dx) > Math.abs(dy)) {
+          closedCoords.push([first[0], last[1]]);
+        } else {
+          closedCoords.push([last[0], first[1]]);
         }
-        closedCoords.push([...first]);
-        
-        const polygon: Feature<Polygon> = {
-          type: "Feature",
-          geometry: {
-            type: "Polygon",
-            coordinates: [closedCoords],
-          },
-          properties: {
-            name: "Requerimento ANM",
-            source: "drawn",
-          },
-        };
-        
-        setAnmPolygon(polygon);
       }
+      closedCoords.push([...first]);
+      
+      const polygon: Feature<Polygon> = {
+        type: "Feature",
+        geometry: {
+          type: "Polygon",
+          coordinates: [closedCoords],
+        },
+        properties: {
+          name: "Requerimento ANM",
+          source: "drawn",
+        },
+      };
+      
+      setAnmPolygon(polygon);
+      setIsDrawingAnm(false);
     }
   };
 
@@ -186,6 +189,7 @@ export default function Home() {
             mapBiomasAlerts={mapBiomasAlerts}
             selectedLayers={selectedLayers}
             onMapClick={handleMapClick}
+            onMapDoubleClick={handleMapDoubleClick}
             anmPolygon={anmPolygon}
             anmDrawPoints={anmDrawPoints}
             isDrawingAnm={isDrawingAnm}

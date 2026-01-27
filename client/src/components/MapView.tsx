@@ -29,6 +29,7 @@ interface MapViewProps {
     alerts: boolean;
   };
   onMapClick: (lat: number, lng: number) => void;
+  onMapDoubleClick?: (lat: number, lng: number) => void;
   anmPolygon?: Feature<Polygon> | null;
   anmDrawPoints?: Array<[number, number]>;
   isDrawingAnm?: boolean;
@@ -44,10 +45,24 @@ function MapController({ center, zoom }: { center: [number, number]; zoom: numbe
   return null;
 }
 
-function MapClickHandler({ onMapClick, isDrawingAnm }: { onMapClick: (lat: number, lng: number) => void; isDrawingAnm: boolean }) {
+function MapClickHandler({ 
+  onMapClick, 
+  onMapDoubleClick,
+  isDrawingAnm 
+}: { 
+  onMapClick: (lat: number, lng: number) => void; 
+  onMapDoubleClick?: (lat: number, lng: number) => void;
+  isDrawingAnm: boolean 
+}) {
   useMapEvents({
     click: (e) => {
       onMapClick(e.latlng.lat, e.latlng.lng);
+    },
+    dblclick: (e) => {
+      if (onMapDoubleClick && isDrawingAnm) {
+        e.originalEvent.preventDefault();
+        onMapDoubleClick(e.latlng.lat, e.latlng.lng);
+      }
     },
   });
   
@@ -62,6 +77,7 @@ export function MapView({
   mapBiomasAlerts,
   selectedLayers,
   onMapClick,
+  onMapDoubleClick,
   anmPolygon,
   anmDrawPoints = [],
   isDrawingAnm = false,
@@ -114,7 +130,7 @@ export function MapView({
         scrollWheelZoom={true}
       >
         <MapController center={center} zoom={zoom} />
-        <MapClickHandler onMapClick={onMapClick} isDrawingAnm={isDrawingAnm} />
+        <MapClickHandler onMapClick={onMapClick} onMapDoubleClick={onMapDoubleClick} isDrawingAnm={isDrawingAnm} />
         
         <LayersControl position="topright">
           <BaseLayer checked name="Mapa (OpenStreetMap)">
