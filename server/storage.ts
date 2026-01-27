@@ -862,20 +862,33 @@ export class MemStorage implements IStorage {
         const lastEvent = props.ULT_EVENTO || props.ult_evento || "";
         const areaHa = parseFloat(props.AREA_HA || props.area_ha || "0") || 0;
 
+        // Remove Z coordinate if present (shapefiles may have 3D coordinates)
+        const removeZCoordinate = (coords: any[]): any[] => {
+          return coords.map((item) => {
+            if (Array.isArray(item) && typeof item[0] === "number") {
+              return [item[0], item[1]]; // Keep only lng, lat
+            }
+            return removeZCoordinate(item);
+          });
+        };
+
         let geometry: Feature<Polygon>;
         if (feature.geometry.type === "MultiPolygon") {
           geometry = {
             type: "Feature",
             geometry: {
               type: "Polygon",
-              coordinates: feature.geometry.coordinates[0],
+              coordinates: removeZCoordinate(feature.geometry.coordinates[0]),
             },
             properties: props,
           };
         } else {
           geometry = {
             type: "Feature",
-            geometry: feature.geometry,
+            geometry: {
+              type: "Polygon",
+              coordinates: removeZCoordinate(feature.geometry.coordinates),
+            },
             properties: props,
           };
         }
