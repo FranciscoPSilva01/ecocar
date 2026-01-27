@@ -109,7 +109,7 @@ export class MemStorage implements IStorage {
 
   private async loadProperties() {
     try {
-      const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1763274317619.zip"));
+      const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1769539070084.zip"));
       const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
       const geojson = await shp(arrayBuffer);
       
@@ -224,7 +224,7 @@ export class MemStorage implements IStorage {
 
   private async loadLegalReserves() {
     try {
-      const buffer = await readFile(join(process.cwd(), "attached_assets/RESERVA_LEGAL_1763274468632.zip"));
+      const buffer = await readFile(join(process.cwd(), "attached_assets/RESERVA_LEGAL_1769539197240.zip"));
       const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
       const geojson = await shp(arrayBuffer);
       
@@ -532,7 +532,7 @@ export class MemStorage implements IStorage {
     // If not in memory, search directly in the shapefile (slower but finds everything)
     try {
       console.log(`Código CAR "${carCode}" não encontrado na memória. Buscando no shapefile completo...`);
-      const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1763274317619.zip"));
+      const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1769539070084.zip"));
       const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
       const geojson = await shp(arrayBuffer);
       
@@ -624,7 +624,7 @@ export class MemStorage implements IStorage {
     if (results.length === 0) {
       console.log("Nenhum imóvel encontrado na memória. Buscando no shapefile completo...");
       try {
-        const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1763274317619.zip"));
+        const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1769539070084.zip"));
         const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
         const geojson = await shp(arrayBuffer);
         
@@ -727,7 +727,7 @@ export class MemStorage implements IStorage {
     // If not in memory, search directly in the shapefile (slower but finds everything)
     try {
       console.log(`Reserva Legal para CAR "${carCode}" não encontrada na memória. Buscando no shapefile completo...`);
-      const buffer = await readFile(join(process.cwd(), "attached_assets/RESERVA_LEGAL_1763274468632.zip"));
+      const buffer = await readFile(join(process.cwd(), "attached_assets/RESERVA_LEGAL_1769539197240.zip"));
       const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
       const geojson = await shp(arrayBuffer);
       
