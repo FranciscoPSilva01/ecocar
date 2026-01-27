@@ -39,7 +39,7 @@ export interface Municipality {
 }
 
 // Query types
-export type QueryType = "carCode" | "municipality" | "coordinates" | "polygon";
+export type QueryType = "carCode" | "municipality" | "coordinates" | "polygon" | "anm";
 
 // Query by CAR code request
 export const queryByCarCodeSchema = z.object({

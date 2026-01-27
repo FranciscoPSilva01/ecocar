@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
-import { MapContainer, TileLayer, GeoJSON, useMap, LayersControl, Popup } from "react-leaflet";
+import { MapContainer, TileLayer, GeoJSON, useMap, LayersControl, Popup, Polyline, CircleMarker } from "react-leaflet";
 import type { Map as LeafletMap } from "leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { CARQueryResult, PolygonAnalysisResult, MapBiomasAlert } from "@shared/schema";
+import type { Feature, Polygon } from "geojson";
 
 const { BaseLayer } = LayersControl;
 
-// Fix for default marker icons in Leaflet with Vite
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
@@ -29,6 +29,9 @@ interface MapViewProps {
     alerts: boolean;
   };
   onMapClick: (lat: number, lng: number) => void;
+  anmPolygon?: Feature<Polygon> | null;
+  anmDrawPoints?: Array<[number, number]>;
+  isDrawingAnm?: boolean;
 }
 
 function MapController({ center, zoom }: { center: [number, number]; zoom: number }) {
@@ -49,6 +52,9 @@ export function MapView({
   mapBiomasAlerts,
   selectedLayers,
   onMapClick,
+  anmPolygon,
+  anmDrawPoints = [],
+  isDrawingAnm = false,
 }: MapViewProps) {
   const mapRef = useRef<LeafletMap | null>(null);
 
@@ -248,6 +254,62 @@ export function MapView({
             </Popup>
           </GeoJSON>
         ))}
+
+        {/* ANM Polygon */}
+        {anmPolygon && (
+          <GeoJSON
+            key={`anm-polygon-${JSON.stringify(anmPolygon.geometry.coordinates[0].slice(0, 2))}`}
+            data={anmPolygon}
+            style={{
+              color: "#f59e0b",
+              weight: 3,
+              fillColor: "#fbbf24",
+              fillOpacity: 0.2,
+              dashArray: "5, 5",
+            }}
+          >
+            <Popup>
+              <div className="p-2" data-testid="anm-polygon-popup">
+                <p className="font-medium text-amber-600">Requerimento ANM</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Vértices: {anmPolygon.geometry.coordinates[0].length - 1}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Polígono ortogonal (90°)
+                </p>
+              </div>
+            </Popup>
+          </GeoJSON>
+        )}
+
+        {/* ANM Drawing Points */}
+        {isDrawingAnm && anmDrawPoints.length > 0 && (
+          <>
+            <Polyline
+              positions={anmDrawPoints.map(([lng, lat]) => [lat, lng] as [number, number])}
+              pathOptions={{
+                color: "#f59e0b",
+                weight: 2,
+                dashArray: "5, 5",
+              }}
+            />
+            {anmDrawPoints.map((point, index) => (
+              <CircleMarker
+                key={index}
+                center={[point[1], point[0]]}
+                radius={6}
+                pathOptions={{
+                  color: "#f59e0b",
+                  fillColor: index === 0 ? "#22c55e" : "#fbbf24",
+                  fillOpacity: 1,
+                  weight: 2,
+                }}
+              >
+                <Popup>Vértice {index + 1}</Popup>
+              </CircleMarker>
+            ))}
+          </>
+        )}
       </MapContainer>
 
       {/* Layer Control Legend */}
@@ -276,6 +338,12 @@ export function MapView({
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 border-2 border-[#dc2626] bg-[#ef4444]/10 rounded-sm" style={{ borderStyle: "dashed" }}></div>
               <span>Empreendimento</span>
+            </div>
+          )}
+          {anmPolygon && (
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 border-2 border-[#f59e0b] bg-[#fbbf24]/20 rounded-sm" style={{ borderStyle: "dashed" }}></div>
+              <span>Requerimento ANM</span>
             </div>
           )}
         </div>

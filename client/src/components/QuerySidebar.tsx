@@ -7,10 +7,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { FileUploader } from "@/components/FileUploader";
-import { Search, MapPin, Map, Upload, Layers, AlertTriangle } from "lucide-react";
+import { ANMPanel } from "@/components/ANMPanel";
+import { Search, MapPin, Map, Upload, Layers, AlertTriangle, Pickaxe } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import type { QueryType, CARQueryResult, PolygonAnalysisResult, Municipality, MapBiomasAlert, MapBiomasAlertsResponse } from "@shared/schema";
+import type { Feature, Polygon } from "geojson";
 import logoUrl from "@assets/ecocar-logo.png";
 
 interface QuerySidebarProps {
@@ -26,6 +28,11 @@ interface QuerySidebarProps {
     alerts: boolean;
   };
   onLayersChange: (layers: any) => void;
+  anmPolygon: Feature<Polygon> | null;
+  onAnmPolygonChange: (polygon: Feature<Polygon> | null) => void;
+  isDrawingAnm: boolean;
+  onStartDrawingAnm: () => void;
+  onStopDrawingAnm: () => void;
 }
 
 export function QuerySidebar({
@@ -35,6 +42,11 @@ export function QuerySidebar({
   onAnalysisResult,
   selectedLayers,
   onLayersChange,
+  anmPolygon,
+  onAnmPolygonChange,
+  isDrawingAnm,
+  onStartDrawingAnm,
+  onStopDrawingAnm,
 }: QuerySidebarProps) {
   const { toast } = useToast();
   const [carCode, setCarCode] = useState("");
@@ -219,6 +231,12 @@ export function QuerySidebar({
                   <span>Upload de Polígono</span>
                 </div>
               </SelectItem>
+              <SelectItem value="anm">
+                <div className="flex items-center gap-2">
+                  <Pickaxe className="w-4 h-4" />
+                  <span>ANM - Requerimento</span>
+                </div>
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -369,7 +387,18 @@ export function QuerySidebar({
             </div>
           )}
 
-          {queryType !== "polygon" && (
+          {queryType === "anm" && (
+            <ANMPanel
+              onPolygonDrawn={onAnmPolygonChange}
+              drawnPolygon={anmPolygon}
+              onClearPolygon={() => onAnmPolygonChange(null)}
+              isDrawing={isDrawingAnm}
+              onStartDrawing={onStartDrawingAnm}
+              onStopDrawing={onStopDrawingAnm}
+            />
+          )}
+
+          {queryType !== "polygon" && queryType !== "anm" && (
             <Button
               type="submit"
               className="w-full"

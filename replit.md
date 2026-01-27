@@ -6,6 +6,8 @@ EcoCAR WebGIS is a geospatial web application designed to query and analyze data
 
 The application provides multiple query methods: by CAR code, municipality, coordinates, or polygon upload. It performs spatial analysis to identify property intersections and calculate affected conservation areas, supporting environmental impact assessments and land-use planning decisions.
 
+Additionally, the system includes an ANM (Agência Nacional de Mineração) module for drawing and importing mining claim polygons following ANM's orthogonal standard (90° angles only, with North-South and East-West sides).
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
