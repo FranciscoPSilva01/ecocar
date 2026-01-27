@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { MapContainer, TileLayer, GeoJSON, useMap, LayersControl, Popup, Polyline, CircleMarker } from "react-leaflet";
+import { MapContainer, TileLayer, GeoJSON, useMap, LayersControl, Popup, Polyline, CircleMarker, useMapEvents } from "react-leaflet";
 import type { Map as LeafletMap } from "leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -40,6 +40,16 @@ function MapController({ center, zoom }: { center: [number, number]; zoom: numbe
   useEffect(() => {
     map.setView(center, zoom);
   }, [center, zoom, map]);
+  
+  return null;
+}
+
+function MapClickHandler({ onMapClick, isDrawingAnm }: { onMapClick: (lat: number, lng: number) => void; isDrawingAnm: boolean }) {
+  useMapEvents({
+    click: (e) => {
+      onMapClick(e.latlng.lat, e.latlng.lng);
+    },
+  });
   
   return null;
 }
@@ -104,6 +114,7 @@ export function MapView({
         scrollWheelZoom={true}
       >
         <MapController center={center} zoom={zoom} />
+        <MapClickHandler onMapClick={onMapClick} isDrawingAnm={isDrawingAnm} />
         
         <LayersControl position="topright">
           <BaseLayer checked name="Mapa (OpenStreetMap)">
