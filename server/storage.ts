@@ -922,7 +922,8 @@ export class MemStorage implements IStorage {
   async getANMProcessByNumber(processNumber: string): Promise<ANMProcess | undefined> {
     const normalizedSearch = processNumber.toLowerCase().replace(/[^a-z0-9]/g, "");
     return Array.from(this.anmProcesses.values()).find((p) => {
-      const normalizedProcess = p.processNumber.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const processStr = String(p.processNumber);
+      const normalizedProcess = processStr.toLowerCase().replace(/[^a-z0-9]/g, "");
       return normalizedProcess.includes(normalizedSearch) || normalizedSearch.includes(normalizedProcess);
     });
   }
