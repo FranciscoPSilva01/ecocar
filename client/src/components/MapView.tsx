@@ -5,6 +5,54 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { CARQueryResult, PolygonAnalysisResult, MapBiomasAlert, ANMProcess } from "@shared/schema";
 import type { Feature, Polygon } from "geojson";
+import { Button } from "@/components/ui/button";
+import { Download } from "lucide-react";
+
+// Convert GeoJSON polygon to KML format
+function geojsonToKml(geometry: Feature<Polygon>, name: string): string {
+  const coords = geometry.geometry.coordinates[0];
+  const coordString = coords.map(coord => `${coord[0]},${coord[1]},0`).join(" ");
+  
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>${name}</name>
+    <Style id="polygonStyle">
+      <LineStyle>
+        <color>ffed3a7c</color>
+        <width>2</width>
+      </LineStyle>
+      <PolyStyle>
+        <color>4d6b5cf8</color>
+      </PolyStyle>
+    </Style>
+    <Placemark>
+      <name>${name}</name>
+      <styleUrl>#polygonStyle</styleUrl>
+      <Polygon>
+        <outerBoundaryIs>
+          <LinearRing>
+            <coordinates>${coordString}</coordinates>
+          </LinearRing>
+        </outerBoundaryIs>
+      </Polygon>
+    </Placemark>
+  </Document>
+</kml>`;
+}
+
+function downloadKml(geometry: Feature<Polygon>, processNumber: string | number) {
+  const kmlContent = geojsonToKml(geometry, `Processo_${processNumber}`);
+  const blob = new Blob([kmlContent], { type: "application/vnd.google-earth.kml+xml" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `processo_${processNumber}.kml`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
 
 const { BaseLayer } = LayersControl;
 
@@ -354,11 +402,21 @@ export function MapView({
           >
             <Popup>
               <div className="p-2" data-testid={`anm-query-popup-${process.id}`}>
-                <p className="font-medium text-purple-600">{process.processNumber}</p>
+                <p className="font-medium text-purple-600">{process.processNumber}/{process.year}</p>
                 <p className="text-sm font-medium mt-1">{process.name}</p>
                 <p className="text-sm text-muted-foreground">Fase: {process.phase}</p>
                 <p className="text-sm text-muted-foreground">Substância: {process.substance}</p>
                 <p className="text-sm text-muted-foreground">Área: {process.areaHa.toFixed(2)} ha</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 w-full"
+                  onClick={() => downloadKml(process.geometry, `${process.processNumber}_${process.year}`)}
+                  data-testid={`button-download-kml-${process.id}`}
+                >
+                  <Download className="w-4 h-4 mr-2" />
+                  Baixar KML
+                </Button>
               </div>
             </Popup>
           </GeoJSON>
