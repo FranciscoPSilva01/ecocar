@@ -190,6 +190,11 @@ export function ANMPanel({
       const lngANM = decimalToANMFormat(lng);
       csv += `${latANM};${lngANM}\n`;
     }
+    
+    const [firstLng, firstLat] = coords[0];
+    const firstLatANM = decimalToANMFormat(firstLat);
+    const firstLngANM = decimalToANMFormat(firstLng);
+    csv += `${firstLatANM};${firstLngANM}\n`;
 
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
