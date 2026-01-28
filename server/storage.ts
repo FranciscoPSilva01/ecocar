@@ -45,15 +45,19 @@ async function loadAssetBuffer(filename: string): Promise<ArrayBuffer> {
     }
   }
   
-  // Fallback to Object Storage (production)
+  // Fallback to Object Storage (production) - download to temp file then read
   const objectPath = `.private/shapefiles/${filename}`;
   if (objectStorageClient) {
     try {
-      const result = await objectStorageClient.downloadAsBytes(objectPath);
+      console.log(`Tentando Object Storage para ${filename}...`);
+      const tempPath = `/tmp/${filename}`;
+      const result = await objectStorageClient.downloadToFilename(objectPath, tempPath);
       if (result.ok) {
-        console.log(`✓ Loaded ${filename} from Object Storage`);
-        const uint8Array = result.value;
-        return uint8Array.buffer.slice(uint8Array.byteOffset, uint8Array.byteOffset + uint8Array.byteLength);
+        const buffer = await readFile(tempPath);
+        console.log(`✓ Loaded ${filename} from Object Storage (${buffer.length} bytes)`);
+        return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      } else {
+        console.log(`Object Storage download failed for ${filename}:`, result.error);
       }
     } catch (error) {
       console.log(`Object Storage error for ${filename}:`, error);
