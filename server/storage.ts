@@ -174,8 +174,11 @@ export class MemStorage implements IStorage {
 
   private async loadProperties() {
     try {
+      console.log("Iniciando carregamento de imóveis...");
       const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_1769539070084.zip");
+      console.log(`Arquivo de imóveis carregado: ${arrayBuffer.byteLength} bytes`);
       const geojson = await shp(arrayBuffer);
+      console.log(`Shapefile de imóveis parseado: ${geojson?.features?.length || 0} features`);
       
       if (!geojson.features || geojson.features.length === 0) {
         throw new Error("Nenhum imóvel encontrado no shapefile");
@@ -882,8 +885,11 @@ export class MemStorage implements IStorage {
 
   private async loadANMProcesses() {
     try {
+      console.log("Iniciando carregamento de processos ANM...");
       const arrayBuffer = await loadAssetBuffer("ANM_PI.zip");
+      console.log(`Arquivo ANM carregado: ${arrayBuffer.byteLength} bytes`);
       const geojson = await shp(arrayBuffer);
+      console.log(`Shapefile ANM parseado: ${geojson?.features?.length || 0} features`);
       
       if (!geojson.features || geojson.features.length === 0) {
         console.warn("Nenhum processo ANM encontrado no shapefile");
