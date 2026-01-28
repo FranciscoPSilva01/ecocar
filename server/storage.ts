@@ -9,8 +9,35 @@ import { randomUUID } from "crypto";
 import type { Feature, Polygon, Point } from "geojson";
 import shp from "shpjs";
 import { readFile } from "fs/promises";
-import { join } from "path";
+import { join, dirname } from "path";
+import { fileURLToPath } from "url";
 import * as turf from "@turf/turf";
+
+// Get the project root directory (works in both dev and production)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Try multiple paths for attached_assets (handles both dev and production scenarios)
+async function findAssetPath(relativePath: string): Promise<string> {
+  const possiblePaths = [
+    join(process.cwd(), relativePath),           // Dev: current working directory
+    join(__dirname, "..", relativePath),          // Production: relative to dist folder
+    join(__dirname, "..", "..", relativePath),    // Alternative production path
+  ];
+  
+  for (const path of possiblePaths) {
+    try {
+      await readFile(path);
+      return path;
+    } catch {
+      continue;
+    }
+  }
+  
+  // Default to cwd if no path works
+  console.log(`Warning: Could not find ${relativePath} in any known location. Trying default path.`);
+  return join(process.cwd(), relativePath);
+}
 
 export interface IStorage {
   // CAR Properties
@@ -83,7 +110,8 @@ export class MemStorage implements IStorage {
 
   private async loadMunicipalities() {
     try {
-      const buffer = await readFile(join(process.cwd(), "attached_assets/PI_Municipios_20241_1763274432245.zip"));
+      const assetPath = await findAssetPath("attached_assets/PI_Municipios_20241_1763274432245.zip");
+      const buffer = await readFile(assetPath);
       const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
       const geojson = await shp(arrayBuffer);
       
@@ -120,7 +148,8 @@ export class MemStorage implements IStorage {
 
   private async loadProperties() {
     try {
-      const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1769539070084.zip"));
+      const assetPath = await findAssetPath("attached_assets/AREA_IMOVEL_1769539070084.zip");
+      const buffer = await readFile(assetPath);
       const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
       const geojson = await shp(arrayBuffer);
       
@@ -235,7 +264,8 @@ export class MemStorage implements IStorage {
 
   private async loadLegalReserves() {
     try {
-      const buffer = await readFile(join(process.cwd(), "attached_assets/RESERVA_LEGAL_1769539197240.zip"));
+      const assetPath = await findAssetPath("attached_assets/RESERVA_LEGAL_1769539197240.zip");
+      const buffer = await readFile(assetPath);
       const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
       const geojson = await shp(arrayBuffer);
       
@@ -543,7 +573,8 @@ export class MemStorage implements IStorage {
     // If not in memory, search directly in the shapefile (slower but finds everything)
     try {
       console.log(`Código CAR "${carCode}" não encontrado na memória. Buscando no shapefile completo...`);
-      const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1769539070084.zip"));
+      const assetPath = await findAssetPath("attached_assets/AREA_IMOVEL_1769539070084.zip");
+      const buffer = await readFile(assetPath);
       const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
       const geojson = await shp(arrayBuffer);
       
@@ -635,7 +666,8 @@ export class MemStorage implements IStorage {
     if (results.length === 0) {
       console.log("Nenhum imóvel encontrado na memória. Buscando no shapefile completo...");
       try {
-        const buffer = await readFile(join(process.cwd(), "attached_assets/AREA_IMOVEL_1769539070084.zip"));
+        const assetPath = await findAssetPath("attached_assets/AREA_IMOVEL_1769539070084.zip");
+      const buffer = await readFile(assetPath);
         const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
         const geojson = await shp(arrayBuffer);
         
@@ -738,7 +770,8 @@ export class MemStorage implements IStorage {
     // If not in memory, search directly in the shapefile (slower but finds everything)
     try {
       console.log(`Reserva Legal para CAR "${carCode}" não encontrada na memória. Buscando no shapefile completo...`);
-      const buffer = await readFile(join(process.cwd(), "attached_assets/RESERVA_LEGAL_1769539197240.zip"));
+      const assetPath = await findAssetPath("attached_assets/RESERVA_LEGAL_1769539197240.zip");
+      const buffer = await readFile(assetPath);
       const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
       const geojson = await shp(arrayBuffer);
       
@@ -832,7 +865,8 @@ export class MemStorage implements IStorage {
 
   private async loadANMProcesses() {
     try {
-      const buffer = await readFile(join(process.cwd(), "attached_assets/ANM_PI.zip"));
+      const assetPath = await findAssetPath("attached_assets/ANM_PI.zip");
+      const buffer = await readFile(assetPath);
       const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
       const geojson = await shp(arrayBuffer);
       
