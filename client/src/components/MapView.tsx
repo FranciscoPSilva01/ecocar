@@ -367,7 +367,10 @@ export function MapView({
         {isDrawingAnm && anmDrawPoints.length > 0 && (
           <>
             <Polyline
-              positions={anmDrawPoints.map(([lng, lat]) => [lat, lng] as [number, number])}
+              positions={[
+                ...anmDrawPoints.map(([lng, lat]) => [lat, lng] as [number, number]),
+                ...(anmDrawPoints.length >= 2 ? [[anmDrawPoints[0][1], anmDrawPoints[0][0]] as [number, number]] : [])
+              ]}
               pathOptions={{
                 color: "#f59e0b",
                 weight: 2,
