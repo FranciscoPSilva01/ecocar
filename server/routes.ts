@@ -41,6 +41,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all municipalities
   app.get("/api/municipalities", async (req, res) => {
     try {
+      // Wait for data to be loaded before processing query
+      await storage.waitForData();
+      
       const municipalities = await storage.getAllMunicipalities();
       res.json(municipalities);
     } catch (error) {
@@ -52,6 +55,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Query by CAR code
   app.post("/api/query/car-code", async (req, res) => {
     try {
+      // Wait for data to be loaded before processing query
+      await storage.waitForData();
+      
       const validation = queryByCarCodeSchema.safeParse(req.body);
       
       if (!validation.success) {
@@ -118,6 +124,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Query by municipality (limitado a 100 imóveis para performance)
   app.post("/api/query/municipality", async (req, res) => {
     try {
+      // Wait for data to be loaded before processing query
+      await storage.waitForData();
+      
       const validation = queryByMunicipalitySchema.safeParse(req.body);
       
       if (!validation.success) {
@@ -186,6 +195,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Query by coordinates
   app.post("/api/query/coordinates", async (req, res) => {
     try {
+      // Wait for data to be loaded before processing query
+      await storage.waitForData();
+      
       const validation = queryByCoordinatesSchema.safeParse(req.body);
       
       if (!validation.success) {
@@ -232,6 +244,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Polygon upload and intersection analysis
   app.post("/api/analyze/polygon", upload.single("file"), async (req, res) => {
     try {
+      // Wait for data to be loaded before processing query
+      await storage.waitForData();
+      
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
       }
@@ -455,6 +470,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ANM Process queries
   app.post("/api/query/anm/process", async (req, res) => {
     try {
+      // Wait for data to be loaded before processing query
+      await storage.waitForData();
+      
       const { processNumber } = req.body;
       
       if (!processNumber || typeof processNumber !== "string") {
@@ -479,6 +497,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/query/anm/name", async (req, res) => {
     try {
+      // Wait for data to be loaded before processing query
+      await storage.waitForData();
+      
       const { name } = req.body;
       
       if (!name || typeof name !== "string") {
@@ -500,6 +521,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/anm/all", async (req, res) => {
     try {
+      // Wait for data to be loaded before processing query
+      await storage.waitForData();
+      
       const processes = await storage.getAllANMProcesses();
       const totalArea = processes.reduce((sum, p) => sum + p.areaHa, 0);
       res.json({ processes, totalArea });

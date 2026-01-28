@@ -68,6 +68,9 @@ async function loadAssetBuffer(filename: string): Promise<ArrayBuffer> {
 }
 
 export interface IStorage {
+  // Wait for data to be loaded
+  waitForData(): Promise<void>;
+  
   // CAR Properties
   getAllProperties(): Promise<CARProperty[]>;
   getPropertyByCarCode(carCode: string): Promise<CARProperty | undefined>;
@@ -98,6 +101,8 @@ export class MemStorage implements IStorage {
   private apps: Map<string, PermanentPreservationArea>;
   private municipalities: Map<string, Municipality>;
   private anmProcesses: Map<string, ANMProcess>;
+  private dataReadyPromise: Promise<void> | null = null;
+  private dataReadyResolve: (() => void) | null = null;
 
   constructor() {
     this.properties = new Map();
@@ -105,6 +110,18 @@ export class MemStorage implements IStorage {
     this.apps = new Map();
     this.municipalities = new Map();
     this.anmProcesses = new Map();
+    
+    // Create promise for data loading
+    this.dataReadyPromise = new Promise((resolve) => {
+      this.dataReadyResolve = resolve;
+    });
+  }
+
+  // Wait for all data to be loaded
+  async waitForData(): Promise<void> {
+    if (this.dataReadyPromise) {
+      await this.dataReadyPromise;
+    }
   }
 
   async initialize() {
@@ -114,6 +131,11 @@ export class MemStorage implements IStorage {
     } catch (error) {
       console.warn("⚠ Erro ao carregar dados reais, usando dados de exemplo:", error);
       this.initializeSampleData();
+    }
+    
+    // Signal that data is ready
+    if (this.dataReadyResolve) {
+      this.dataReadyResolve();
     }
   }
 
