@@ -31,6 +31,8 @@ async function loadAssetBuffer(filename: string): Promise<ArrayBuffer> {
   const localPaths = [
     join(process.cwd(), "attached_assets", filename),
     join(__dirname, "..", "attached_assets", filename),
+    join(__dirname, "attached_assets", filename),
+    join(process.cwd(), "dist", "attached_assets", filename),
   ];
   
   for (const path of localPaths) {
