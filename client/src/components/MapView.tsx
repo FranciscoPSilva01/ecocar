@@ -10,8 +10,12 @@ import { Download } from "lucide-react";
 
 // Convert GeoJSON polygon to KML format
 function geojsonToKml(geometry: Feature<Polygon>, name: string): string {
-  const coords = geometry.geometry.coordinates[0];
-  const coordString = coords.map(coord => `${coord[0]},${coord[1]},0`).join(" ");
+  const ring = geometry.geometry.coordinates[0];
+  // Ensure polygon is closed (last coordinate equals first)
+  const closedRing = ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]
+    ? [...ring, ring[0]]
+    : ring;
+  const coordString = closedRing.map(coord => `${coord[0]},${coord[1]},0`).join(" ");
   
   return `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
