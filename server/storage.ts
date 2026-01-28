@@ -12,31 +12,53 @@ import { readFile } from "fs/promises";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
 import * as turf from "@turf/turf";
+import { Client as ObjectStorageClient } from "@replit/object-storage";
 
 // Get the project root directory (works in both dev and production)
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Try multiple paths for attached_assets (handles both dev and production scenarios)
-async function findAssetPath(relativePath: string): Promise<string> {
-  const possiblePaths = [
-    join(process.cwd(), relativePath),           // Dev: current working directory
-    join(__dirname, "..", relativePath),          // Production: relative to dist folder
-    join(__dirname, "..", "..", relativePath),    // Alternative production path
+// Initialize object storage client
+const bucketId = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
+let objectStorageClient: ObjectStorageClient | null = null;
+if (bucketId) {
+  objectStorageClient = new ObjectStorageClient({ bucketId });
+}
+
+// Load file from Object Storage or local filesystem
+async function loadAssetBuffer(filename: string): Promise<ArrayBuffer> {
+  // Try local filesystem first (faster in development)
+  const localPaths = [
+    join(process.cwd(), "attached_assets", filename),
+    join(__dirname, "..", "attached_assets", filename),
   ];
   
-  for (const path of possiblePaths) {
+  for (const path of localPaths) {
     try {
-      await readFile(path);
-      return path;
+      const buffer = await readFile(path);
+      console.log(`✓ Loaded ${filename} from local: ${path}`);
+      return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
     } catch {
       continue;
     }
   }
   
-  // Default to cwd if no path works
-  console.log(`Warning: Could not find ${relativePath} in any known location. Trying default path.`);
-  return join(process.cwd(), relativePath);
+  // Fallback to Object Storage (production)
+  const objectPath = `.private/shapefiles/${filename}`;
+  if (objectStorageClient) {
+    try {
+      const result = await objectStorageClient.downloadAsBytes(objectPath);
+      if (result.ok) {
+        console.log(`✓ Loaded ${filename} from Object Storage`);
+        const uint8Array = result.value;
+        return uint8Array.buffer.slice(uint8Array.byteOffset, uint8Array.byteOffset + uint8Array.byteLength);
+      }
+    } catch (error) {
+      console.log(`Object Storage error for ${filename}:`, error);
+    }
+  }
+  
+  throw new Error(`Could not find ${filename} in local filesystem or Object Storage`);
 }
 
 export interface IStorage {
@@ -110,9 +132,7 @@ export class MemStorage implements IStorage {
 
   private async loadMunicipalities() {
     try {
-      const assetPath = await findAssetPath("attached_assets/PI_Municipios_20241_1763274432245.zip");
-      const buffer = await readFile(assetPath);
-      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const arrayBuffer = await loadAssetBuffer("PI_Municipios_20241_1763274432245.zip");
       const geojson = await shp(arrayBuffer);
       
       if (!geojson.features || geojson.features.length === 0) {
@@ -148,9 +168,7 @@ export class MemStorage implements IStorage {
 
   private async loadProperties() {
     try {
-      const assetPath = await findAssetPath("attached_assets/AREA_IMOVEL_1769539070084.zip");
-      const buffer = await readFile(assetPath);
-      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_1769539070084.zip");
       const geojson = await shp(arrayBuffer);
       
       if (!geojson.features || geojson.features.length === 0) {
@@ -264,9 +282,7 @@ export class MemStorage implements IStorage {
 
   private async loadLegalReserves() {
     try {
-      const assetPath = await findAssetPath("attached_assets/RESERVA_LEGAL_1769539197240.zip");
-      const buffer = await readFile(assetPath);
-      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const arrayBuffer = await loadAssetBuffer("RESERVA_LEGAL_1769539197240.zip");
       const geojson = await shp(arrayBuffer);
       
       if (!geojson.features || geojson.features.length === 0) {
@@ -573,9 +589,7 @@ export class MemStorage implements IStorage {
     // If not in memory, search directly in the shapefile (slower but finds everything)
     try {
       console.log(`Código CAR "${carCode}" não encontrado na memória. Buscando no shapefile completo...`);
-      const assetPath = await findAssetPath("attached_assets/AREA_IMOVEL_1769539070084.zip");
-      const buffer = await readFile(assetPath);
-      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_1769539070084.zip");
       const geojson = await shp(arrayBuffer);
       
       if (!geojson.features || geojson.features.length === 0) {
@@ -666,8 +680,7 @@ export class MemStorage implements IStorage {
     if (results.length === 0) {
       console.log("Nenhum imóvel encontrado na memória. Buscando no shapefile completo...");
       try {
-        const assetPath = await findAssetPath("attached_assets/AREA_IMOVEL_1769539070084.zip");
-      const buffer = await readFile(assetPath);
+        const buffer = await loadAssetBuffer("AREA_IMOVEL_1769539070084.zip");
         const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
         const geojson = await shp(arrayBuffer);
         
@@ -770,9 +783,7 @@ export class MemStorage implements IStorage {
     // If not in memory, search directly in the shapefile (slower but finds everything)
     try {
       console.log(`Reserva Legal para CAR "${carCode}" não encontrada na memória. Buscando no shapefile completo...`);
-      const assetPath = await findAssetPath("attached_assets/RESERVA_LEGAL_1769539197240.zip");
-      const buffer = await readFile(assetPath);
-      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const arrayBuffer = await loadAssetBuffer("RESERVA_LEGAL_1769539197240.zip");
       const geojson = await shp(arrayBuffer);
       
       if (!geojson.features || geojson.features.length === 0) {
@@ -865,9 +876,7 @@ export class MemStorage implements IStorage {
 
   private async loadANMProcesses() {
     try {
-      const assetPath = await findAssetPath("attached_assets/ANM_PI.zip");
-      const buffer = await readFile(assetPath);
-      const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+      const arrayBuffer = await loadAssetBuffer("ANM_PI.zip");
       const geojson = await shp(arrayBuffer);
       
       if (!geojson.features || geojson.features.length === 0) {
