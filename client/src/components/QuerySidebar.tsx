@@ -192,7 +192,7 @@ export function QuerySidebar({
       {/* Header */}
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3 mb-2">
-          <img src={logoUrl} alt="EcoCAR Logo" className="w-12 h-12" />
+          <img src={logoUrl} alt="EcoCAR Logo" className="w-12 h-12 bg-white rounded-lg p-1" />
           <div>
             <h1 className="text-xl font-medium text-sidebar-foreground">EcoCAR WebGIS</h1>
             <p className="text-sm text-muted-foreground">Sistema de Consulta ao CAR</p>
