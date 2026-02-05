@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import type { QueryType, CARQueryResult, PolygonAnalysisResult, Municipality, MapBiomasAlert, MapBiomasAlertsResponse } from "@shared/schema";
 import type { Feature, Polygon } from "geojson";
-import logoUrl from "@assets/ecocar-logo.png";
+import logoUrl from "@assets/Nova_logo_1770255774318.png";
 
 interface QuerySidebarProps {
   queryType: QueryType;

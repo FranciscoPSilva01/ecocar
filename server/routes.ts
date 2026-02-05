@@ -3,7 +3,6 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { storage } from "./storage";
 import {
-  isPointInProperty,
   calculateIntersection,
   calculateTotalArea,
   getPropertyCentroid,
@@ -206,10 +205,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { latitude, longitude } = validation.data;
 
-      const allProperties = await storage.getAllProperties();
-      const foundProperty = allProperties.find((property) =>
-        isPointInProperty([longitude, latitude], property)
-      );
+      // Search in memory first, then in full shapefile if not found
+      const foundProperty = await storage.getPropertyAtCoordinates(latitude, longitude);
 
       if (!foundProperty) {
         return res.json({
