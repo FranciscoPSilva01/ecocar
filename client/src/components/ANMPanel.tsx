@@ -223,6 +223,51 @@ export function ANMPanel({
     });
   };
 
+  const exportToKML = () => {
+    if (!drawnPolygon) {
+      toast({
+        title: "Erro",
+        description: "Nenhum polígono para exportar",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const coords = drawnPolygon.geometry.coordinates[0];
+    const coordString = coords.map(([lng, lat]) => `${lng},${lat},0`).join("\n              ");
+
+    const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Requerimento ANM</name>
+    <Placemark>
+      <name>Poligono ANM</name>
+      <Polygon>
+        <outerBoundaryIs>
+          <LinearRing>
+            <coordinates>
+              ${coordString}
+            </coordinates>
+          </LinearRing>
+        </outerBoundaryIs>
+      </Polygon>
+    </Placemark>
+  </Document>
+</kml>`;
+
+    const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "poligono_anm.kml";
+    link.click();
+    URL.revokeObjectURL(link.href);
+
+    toast({
+      title: "Sucesso",
+      description: "Polígono exportado em KML",
+    });
+  };
+
   const handleDrawClick = () => {
     if (isDrawing) {
       onStopDrawing();
@@ -482,7 +527,17 @@ export function ANMPanel({
                   data-testid="button-export-csv"
                 >
                   <Download className="h-4 w-4 mr-1" />
-                  Exportar CSV
+                  CSV
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={exportToKML}
+                  data-testid="button-export-kml"
+                >
+                  <Download className="h-4 w-4 mr-1" />
+                  KML
                 </Button>
                 <Button
                   variant="outline"
