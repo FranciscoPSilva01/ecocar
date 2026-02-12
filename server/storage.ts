@@ -198,7 +198,7 @@ export class MemStorage implements IStorage {
   private async loadProperties() {
     try {
       console.log("Iniciando carregamento de imóveis...");
-      const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_1769539070084.zip");
+      const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_(1)_1770863312456.zip");
       console.log(`Arquivo de imóveis carregado: ${arrayBuffer.byteLength} bytes`);
       const geojson = await shp(arrayBuffer);
       console.log(`Shapefile de imóveis parseado: ${geojson?.features?.length || 0} features`);
@@ -621,7 +621,7 @@ export class MemStorage implements IStorage {
     // If not in memory, search directly in the shapefile (slower but finds everything)
     try {
       console.log(`Código CAR "${carCode}" não encontrado na memória. Buscando no shapefile completo...`);
-      const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_1769539070084.zip");
+      const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_(1)_1770863312456.zip");
       const geojson = await shp(arrayBuffer);
       
       if (!geojson.features || geojson.features.length === 0) {
@@ -712,7 +712,7 @@ export class MemStorage implements IStorage {
     if (results.length === 0) {
       console.log("Nenhum imóvel encontrado na memória. Buscando no shapefile completo...");
       try {
-        const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_1769539070084.zip");
+        const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_(1)_1770863312456.zip");
         const geojson = await shp(arrayBuffer);
         
         if (!geojson.features || geojson.features.length === 0) {
@@ -815,7 +815,7 @@ export class MemStorage implements IStorage {
     // If not found in memory, search the full shapefile
     console.log("Imóvel não encontrado na memória para coordenadas. Buscando no shapefile completo...");
     try {
-      const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_1769539070084.zip");
+      const arrayBuffer = await loadAssetBuffer("AREA_IMOVEL_(1)_1770863312456.zip");
       const geojson = await shp(arrayBuffer);
       
       if (!geojson.features || geojson.features.length === 0) {
