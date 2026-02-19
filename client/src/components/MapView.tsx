@@ -1,12 +1,13 @@
-import { useEffect, useRef } from "react";
-import { MapContainer, TileLayer, GeoJSON, useMap, LayersControl, Popup, Polyline, CircleMarker, useMapEvents } from "react-leaflet";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { MapContainer, TileLayer, GeoJSON, useMap, LayersControl, Popup, Polyline, CircleMarker, Marker, useMapEvents } from "react-leaflet";
 import type { Map as LeafletMap } from "leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import type { CARQueryResult, PolygonAnalysisResult, MapBiomasAlert, ANMProcess } from "@shared/schema";
+import type { CARQueryResult, PolygonAnalysisResult, MapBiomasAlert, ANMProcess, CARProperty } from "@shared/schema";
 import type { Feature, Polygon } from "geojson";
 import { Button } from "@/components/ui/button";
-import { Download } from "lucide-react";
+import { Download, Loader2, MapPin, Copy } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
 
 // Convert GeoJSON polygon to KML format
 function geojsonToKml(geometry: Feature<Polygon>, name: string): string {
@@ -98,18 +99,31 @@ function MapController({ center, zoom }: { center: [number, number]; zoom: numbe
   return null;
 }
 
+interface IdentifyResult {
+  lat: number;
+  lng: number;
+  loading: boolean;
+  properties: CARProperty[];
+  error?: string;
+}
+
 function MapClickHandler({ 
   onMapClick, 
   onMapDoubleClick,
-  isDrawingAnm 
+  isDrawingAnm,
+  onIdentify,
 }: { 
   onMapClick: (lat: number, lng: number) => void; 
   onMapDoubleClick?: (lat: number, lng: number) => void;
-  isDrawingAnm: boolean 
+  isDrawingAnm: boolean;
+  onIdentify: (lat: number, lng: number) => void;
 }) {
   useMapEvents({
     click: (e) => {
       onMapClick(e.latlng.lat, e.latlng.lng);
+      if (!isDrawingAnm) {
+        onIdentify(e.latlng.lat, e.latlng.lng);
+      }
     },
     dblclick: (e) => {
       if (onMapDoubleClick && isDrawingAnm) {
@@ -137,6 +151,37 @@ export function MapView({
   anmQueryResults = [],
 }: MapViewProps) {
   const mapRef = useRef<LeafletMap | null>(null);
+  const [identifyResult, setIdentifyResult] = useState<IdentifyResult | null>(null);
+  const markerRef = useRef<L.Marker | null>(null);
+
+  const handleIdentify = useCallback(async (lat: number, lng: number) => {
+    setIdentifyResult({ lat, lng, loading: true, properties: [] });
+    try {
+      const res = await apiRequest("POST", "/api/query/coordinates", {
+        latitude: lat,
+        longitude: lng,
+      });
+      const data = await res.json();
+      setIdentifyResult({
+        lat,
+        lng,
+        loading: false,
+        properties: data.properties || [],
+      });
+    } catch (err: any) {
+      setIdentifyResult({
+        lat,
+        lng,
+        loading: false,
+        properties: [],
+        error: err.message || "Erro ao consultar",
+      });
+    }
+  }, []);
+
+  const copyCoords = useCallback((text: string) => {
+    navigator.clipboard.writeText(text);
+  }, []);
 
   const propertyStyle = {
     color: "#2563eb",
@@ -184,7 +229,7 @@ export function MapView({
         scrollWheelZoom={true}
       >
         <MapController center={center} zoom={zoom} />
-        <MapClickHandler onMapClick={onMapClick} onMapDoubleClick={onMapDoubleClick} isDrawingAnm={isDrawingAnm} />
+        <MapClickHandler onMapClick={onMapClick} onMapDoubleClick={onMapDoubleClick} isDrawingAnm={isDrawingAnm} onIdentify={handleIdentify} />
         
         <LayersControl position="topright">
           <BaseLayer checked name="Mapa (OpenStreetMap)">
