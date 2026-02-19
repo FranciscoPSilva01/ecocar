@@ -213,6 +213,7 @@ export default function Home() {
             analysisResult={analysisResult}
             mapBiomasAlerts={mapBiomasAlerts}
             selectedLayers={selectedLayers}
+            queryType={queryType}
             onMapClick={handleMapClick}
             onMapDoubleClick={handleMapDoubleClick}
             anmPolygon={anmPolygon}

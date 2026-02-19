@@ -81,6 +81,7 @@ interface MapViewProps {
     development: boolean;
     alerts: boolean;
   };
+  queryType?: string;
   onMapClick: (lat: number, lng: number) => void;
   onMapDoubleClick?: (lat: number, lng: number) => void;
   anmPolygon?: Feature<Polygon> | null;
@@ -143,6 +144,7 @@ export function MapView({
   analysisResult,
   mapBiomasAlerts,
   selectedLayers,
+  queryType,
   onMapClick,
   onMapDoubleClick,
   anmPolygon,
@@ -153,6 +155,12 @@ export function MapView({
   const mapRef = useRef<LeafletMap | null>(null);
   const [identifyResult, setIdentifyResult] = useState<IdentifyResult | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
+
+  useEffect(() => {
+    if (queryType !== "carCode") {
+      setIdentifyResult(null);
+    }
+  }, [queryType]);
 
   const handleIdentify = useCallback(async (lat: number, lng: number) => {
     setIdentifyResult({ lat, lng, loading: true, properties: [] });
@@ -229,7 +237,7 @@ export function MapView({
         scrollWheelZoom={true}
       >
         <MapController center={center} zoom={zoom} />
-        <MapClickHandler onMapClick={onMapClick} onMapDoubleClick={onMapDoubleClick} isDrawingAnm={isDrawingAnm} onIdentify={handleIdentify} />
+        <MapClickHandler onMapClick={onMapClick} onMapDoubleClick={onMapDoubleClick} isDrawingAnm={isDrawingAnm} onIdentify={(lat, lng) => { if (queryType === "carCode") handleIdentify(lat, lng); else setIdentifyResult(null); }} />
         
         <LayersControl position="topright">
           <BaseLayer checked name="Mapa (OpenStreetMap)">
@@ -473,6 +481,76 @@ export function MapView({
             </Popup>
           </GeoJSON>
         ))}
+
+        {/* Identify Click Marker */}
+        {identifyResult && queryType === "carCode" && (
+          <Marker
+            position={[identifyResult.lat, identifyResult.lng]}
+            ref={markerRef}
+            eventHandlers={{
+              add: (e) => {
+                e.target.openPopup();
+              },
+            }}
+          >
+            <Popup>
+              <div className="p-2 min-w-[220px]" data-testid="identify-popup">
+                <div className="flex items-center gap-1 mb-2">
+                  <MapPin className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span className="font-medium text-sm">Identificação do Ponto</span>
+                </div>
+                <div className="text-xs space-y-1 mb-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Latitude:</span>
+                    <span className="font-mono">{identifyResult.lat.toFixed(6)}°</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Longitude:</span>
+                    <span className="font-mono">{identifyResult.lng.toFixed(6)}°</span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs h-auto py-1 px-2 mt-1"
+                    onClick={() => copyCoords(`${identifyResult.lat.toFixed(6)}, ${identifyResult.lng.toFixed(6)}`)}
+                    data-testid="button-copy-coords"
+                  >
+                    <Copy className="w-3 h-3 mr-1" />
+                    Copiar coordenadas
+                  </Button>
+                </div>
+                <div className="border-t pt-2 mt-2">
+                  {identifyResult.loading ? (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="identify-loading">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Consultando imóveis CAR...
+                    </div>
+                  ) : identifyResult.error ? (
+                    <p className="text-xs text-red-500" data-testid="identify-error">{identifyResult.error}</p>
+                  ) : identifyResult.properties.length > 0 ? (
+                    <div className="space-y-2" data-testid="identify-results">
+                      <p className="text-xs font-medium text-green-700">
+                        {identifyResult.properties.length} imóvel(is) CAR encontrado(s):
+                      </p>
+                      {identifyResult.properties.map((prop, idx) => (
+                        <div key={idx} className="text-xs bg-blue-50 rounded p-1.5 space-y-0.5">
+                          <p className="font-medium text-blue-800">{prop.carCode}</p>
+                          <p className="text-muted-foreground">Município: {prop.municipality}</p>
+                          <p className="text-muted-foreground">Área: {prop.area?.toFixed(2)} ha</p>
+                          <p className="text-muted-foreground">Status: {(prop.status as string) === "AT" ? "Ativo" : prop.status}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground" data-testid="identify-no-results">
+                      Nenhum imóvel CAR encontrado neste ponto.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </Popup>
+          </Marker>
+        )}
       </MapContainer>
 
       {/* Layer Control Legend */}
